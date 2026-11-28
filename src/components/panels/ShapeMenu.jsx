@@ -1,4 +1,4 @@
-import { ArrowUpRight, Circle, MapPin, Minus, Square, Waypoints } from "lucide-react";
+import { ArrowUpRight, Circle, MapPin, Minus, Square, Waypoints, X } from "lucide-react";
 import { SHAPE_KINDS } from "@/lib/mapModel";
 import { useLang } from "@/lib/i18n";
 
@@ -8,6 +8,7 @@ const ICONS = {
   point: MapPin,
   arrow: ArrowUpRight,
   line: Minus,
+  cross: X,
   polyline: Waypoints,
 };
 

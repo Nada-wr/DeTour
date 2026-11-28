@@ -319,6 +319,14 @@ export function useWorkspace() {
     [updateRoute],
   );
 
+  // Drag-to-move for free text annotations, mirroring moveRouteLabel.
+  const moveAnnotation = useCallback(
+    (id, point) => {
+      updateAnnotation(id, { lat: point[0], lng: point[1] });
+    },
+    [updateAnnotation],
+  );
+
   const setAllLabels = useCallback(
     (show) => {
       patchDoc((d) => ({
@@ -636,6 +644,7 @@ export function useWorkspace() {
     insertWaypoint,
     removeWaypoint,
     moveRouteLabel,
+    moveAnnotation,
     setAllLabels,
     replanRoute,
     cancelDraft,

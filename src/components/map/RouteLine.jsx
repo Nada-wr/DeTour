@@ -2,10 +2,14 @@ import { memo, useMemo, useRef, useState } from "react";
 import { Marker, Polyline } from "react-leaflet";
 import { divIcon } from "leaflet";
 import {
+  arrowHeadsAlong,
   dashArrayFor,
+  dashCapFor,
+  dashHasArrows,
   routeLegMidpoints,
   routeWaypoints,
 } from "@/lib/mapModel";
+import { routeArrowIcon } from "@/lib/shapeIcons";
 
 const waypointIcon = (color, kind) =>
   divIcon({
@@ -30,6 +34,7 @@ const addIcon = (color) =>
 function RouteLine({
   route,
   points,
+  zoom = 14,
   selected,
   interactive,
   onSelect,
@@ -70,9 +75,16 @@ function RouteLine({
     weight: route.weight,
     opacity: route.opacity,
     dashArray: dashArrayFor(route.dash),
-    lineCap: "round",
+    lineCap: dashCapFor(route.dash),
     lineJoin: "round",
   };
+
+  // "Arrow line": direction chevrons spaced by screen distance, so they stay
+  // readable at every zoom and match what the PNG / PDF exporters paint.
+  const heads = useMemo(
+    () => (dashHasArrows(route.dash) ? arrowHeadsAlong(geometry, { zoom }) : []),
+    [route.dash, geometry, zoom],
+  );
 
   return (
     <>
@@ -100,6 +112,16 @@ function RouteLine({
           },
         }}
       />
+
+      {heads.map((head, index) => (
+        <Marker
+          key={`arrow-${index}`}
+          position={head.at}
+          icon={routeArrowIcon(route.color, head.bearing)}
+          interactive={false}
+          zIndexOffset={320}
+        />
+      ))}
 
       {preview && (
         <Polyline

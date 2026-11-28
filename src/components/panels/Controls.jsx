@@ -110,8 +110,36 @@ export function Swatches({ value, onChange }) {
   );
 }
 
+/**
+ * Dashed presets are drawn as explicit segments instead of `strokeDasharray`:
+ * the swatch is only 34 px wide, so a plain dash array would either look solid
+ * (one long dash fills the whole sample) or end on a gap. Laying the strokes
+ * out by hand guarantees a visible stroke at BOTH ends of the sample.
+ */
+function legendSegments(dashStr, width = 34) {
+  const parts = dashStr
+    .trim()
+    .split(/\s+/)
+    .map((part) => Math.max(2, Math.round(Number(part) / 2)));
+  const segments = [];
+  let x = 0;
+  let index = 0;
+  while (x < width - 0.01) {
+    const end = Math.min(width, x + parts[index % parts.length]);
+    if (index % 2 === 0) segments.push([x, end]);
+    x = end;
+    index += 1;
+  }
+  const last = segments[segments.length - 1];
+  if (!last || last[1] < width - 1) {
+    segments.push([Math.max(width - parts[0], 0), width]);
+  }
+  return segments;
+}
+
 export function DashPicker({ value, color, onChange }) {
   const { t } = useLang();
+  const stroke = color || "#12140F";
   return (
     <div className="flex gap-1.5">
       {DASH_PRESETS.map((preset) => (
@@ -119,6 +147,8 @@ export function DashPicker({ value, color, onChange }) {
           key={preset.id}
           type="button"
           title={t(preset.label)}
+          aria-label={t(preset.label)}
+          aria-pressed={value === preset.id}
           onClick={() => onChange(preset.id)}
           className={cn(
             "flex h-7 flex-1 items-center justify-center rounded-lg border transition",
@@ -127,17 +157,40 @@ export function DashPicker({ value, color, onChange }) {
               : "border-[#1A1F1A]/12 hover:bg-[#1A1F1A]/[0.04]",
           )}
         >
-          <svg width="26" height="6" aria-hidden="true">
-            <line
-              x1="1"
-              y1="3"
-              x2="25"
-              y2="3"
-              stroke={color || "#1A1F1A"}
-              strokeWidth="2"
-              strokeDasharray={preset.dash || undefined}
-              strokeLinecap="round"
-            />
+          <svg width="34" height="10" aria-hidden="true">
+            {preset.dash ? (
+              legendSegments(preset.dash).map(([from, to], index) => (
+                <line
+                  key={`seg-${index}`}
+                  x1={from}
+                  y1="5"
+                  x2={to}
+                  y2="5"
+                  stroke={stroke}
+                  strokeWidth="2"
+                  strokeLinecap={preset.cap || "round"}
+                />
+              ))
+            ) : (
+              <line
+                x1="1"
+                y1="5"
+                x2="33"
+                y2="5"
+                stroke={stroke}
+                strokeWidth="2"
+                strokeLinecap={preset.cap || "round"}
+              />
+            )}
+            {preset.arrows && (
+              <path
+                d="M15 1.4 22 5 15 8.6 17.4 5 Z"
+                fill={stroke}
+                stroke="#FFFFFF"
+                strokeWidth="0.9"
+                strokeLinejoin="round"
+              />
+            )}
           </svg>
         </button>
       ))}

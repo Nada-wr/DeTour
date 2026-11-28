@@ -122,10 +122,10 @@ export default function DocPanel({ ws, onClose, mapRef }) {
           <BrandMark className="h-7 w-7 text-[#2F6B4F]" />
           <div>
             <div className="font-display text-[18px] leading-none tracking-wide text-[#1A1F1A]">
-              {t("繪路")}
+              {t("替代路線繪製工具")}
             </div>
-            <div className="mt-1.5 text-[10px] tracking-[0.08em] text-[#1A1F1A]/40">
-              {t("香港改道路線地圖")}
+            <div className="mt-1.5 text-[10px] leading-snug tracking-[0.04em] text-[#1A1F1A]/40">
+              {t("因應道路工程而改道的實用替代路線繪製小工具")}
             </div>
           </div>
         </div>

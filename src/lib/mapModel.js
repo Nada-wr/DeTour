@@ -12,14 +12,22 @@ export const PALETTE = [
 ];
 
 export const DASH_PRESETS = [
-  { id: "solid", label: "實線", dash: null },
-  { id: "dash", label: "虛線", dash: "14 10" },
-  { id: "dot", label: "點線", dash: "2 10" },
-  { id: "dashdot", label: "點劃線", dash: "16 8 2 8" },
+  { id: "solid", label: "實線", dash: null, cap: "round" },
+  { id: "dash", label: "長虛線", dash: "22 14", cap: "butt" },
+  { id: "dot", label: "點線", dash: "2 10", cap: "round" },
+  { id: "dashdot", label: "點劃線", dash: "24 10 3 10", cap: "butt" },
+  { id: "arrow", label: "箭頭線", dash: null, cap: "round", arrows: true },
 ];
 
 export const dashArrayFor = (id) =>
   (DASH_PRESETS.find((d) => d.id === id) || DASH_PRESETS[0]).dash;
+
+/** Butt caps keep dashes reading as separate strokes instead of one blob. */
+export const dashCapFor = (id) =>
+  (DASH_PRESETS.find((d) => d.id === id) || DASH_PRESETS[0]).cap || "round";
+
+/** "Arrow line": a plain stroke with direction arrows painted along it. */
+export const dashHasArrows = (id) => id === "arrow";
 
 export const HK_CENTER = [22.355, 114.135];
 
@@ -123,6 +131,7 @@ export const SHAPE_KINDS = [
   { id: "point", label: "標點", picks: 1, hints: ["點選標示位置"] },
   { id: "arrow", label: "箭頭", picks: 2, hints: ["點選箭頭起點", "點選箭頭指向"] },
   { id: "line", label: "直線", picks: 2, hints: ["點選起點", "點選終點"] },
+  { id: "cross", label: "叉號", picks: 2, hints: ["點選叉號一端", "點選叉號對角"] },
   { id: "polyline", label: "折線", picks: 0, hints: ["逐點點擊，完成後按「完成圖形」"] },
 ];
 
@@ -138,6 +147,7 @@ export const makeShape = (kind, points, index = 0) => ({
   filled: true,
   visible: true,
   label: { text: "", show: true, size: 13, color: "#12140F" },
+  labelPos: null,
 });
 
 const R = 6371;
@@ -174,6 +184,51 @@ export function midPoint(points = []) {
 
 export const distanceMeters = (a, b) => segmentKm(a, b) * 1000;
 
+/** On-screen scale helper (Web Mercator, 256 px tiles). */
+export const metersPerPixel = (lat, zoom) =>
+  (156543.03392 * Math.cos(rad(lat || 22.3))) / 2 ** (zoom || 12);
+
+/** Initial bearing between two coordinates, degrees clockwise from north. */
+export function bearingDeg([lat1, lng1], [lat2, lng2]) {
+  const y = Math.sin(rad(lng2 - lng1)) * Math.cos(rad(lat2));
+  const x =
+    Math.cos(rad(lat1)) * Math.sin(rad(lat2)) -
+    Math.sin(rad(lat1)) * Math.cos(rad(lat2)) * Math.cos(rad(lng2 - lng1));
+  return (Math.atan2(y, x) * 180) / Math.PI;
+}
+
+/**
+ * Head positions for the "arrow line" style: every `spacingPx` screen pixels
+ * along the polyline, each carrying the direction of travel. Spacing is
+ * screen-based, so the arrows keep the same rhythm at every zoom level and in
+ * the PNG / PDF exporters (which reuse the live zoom).
+ */
+export function arrowHeadsAlong(points = [], { zoom = 14, spacingPx = 92 } = {}) {
+  const pts = (points || []).filter(isLatLng);
+  if (pts.length < 2) return [];
+  const step = Math.max(45, spacingPx * metersPerPixel(pts[0][0], zoom));
+  const out = [];
+  let travelled = 0;
+  // Start just under one full step in so short routes still get an arrow.
+  let nextAt = step * 0.8;
+  for (let i = 1; i < pts.length; i += 1) {
+    const seg = segmentKm(pts[i - 1], pts[i]) * 1000;
+    if (!seg) continue;
+    while (nextAt <= travelled + seg) {
+      const t = (nextAt - travelled) / seg;
+      const a = pts[i - 1];
+      const b = pts[i];
+      out.push({
+        at: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t],
+        bearing: bearingDeg(a, b),
+      });
+      nextAt += step;
+    }
+    travelled += seg;
+  }
+  return out;
+}
+
 export const shapeRadius = (shape) =>
   shape.points?.length > 1 ? distanceMeters(shape.points[0], shape.points[1]) : 0;
 
@@ -185,7 +240,42 @@ export function shapeAnchor(shape) {
     const [[lat1, lng1], [lat2, lng2]] = points;
     return [(lat1 + lat2) / 2, (lng1 + lng2) / 2];
   }
+  // Two-pick strokes (line / arrow / cross) are centred on the box they span,
+  // so the caption never lands on top of one of the picked corners.
+  if (
+    (shape.kind === "line" || shape.kind === "arrow" || shape.kind === "cross") &&
+    points.length >= 2
+  ) {
+    const [[lat1, lng1], [lat2, lng2]] = points;
+    return [(lat1 + lat2) / 2, (lng1 + lng2) / 2];
+  }
   return midPoint(points);
+}
+
+/**
+ * A "cross" (×) is drawn inside the box spanned by its two picked corners:
+ * both diagonals, so the two strokes always cross at the centre.
+ */
+export function crossSegments(shape) {
+  const points = (shape?.points ?? []).filter(isLatLng);
+  if (points.length < 2) return [];
+  const [[lat1, lng1], [lat2, lng2]] = points;
+  return [
+    [
+      [lat1, lng1],
+      [lat2, lng2],
+    ],
+    [
+      [lat1, lng2],
+      [lat2, lng1],
+    ],
+  ];
+}
+
+/** Where a shape caption sits — follows the user drag when set, like routeLabelPoint. */
+export function shapeLabelPoint(shape) {
+  if (isLatLng(shape?.labelPos)) return shape.labelPos;
+  return shapeAnchor(shape);
 }
 
 export function shapeBounds(shape) {
@@ -199,6 +289,10 @@ export function shapeBounds(shape) {
 export const translateShape = (shape, dLat, dLng) => ({
   ...shape,
   points: (shape.points || []).map(([lat, lng]) => [lat + dLat, lng + dLng]),
+  // A caption the user dragged away stays pinned to the shape, so move it too.
+  labelPos: isLatLng(shape.labelPos)
+    ? [shape.labelPos[0] + dLat, shape.labelPos[1] + dLng]
+    : shape.labelPos ?? null,
 });
 
 export const routeDistanceKm = (route) =>

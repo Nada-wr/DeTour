@@ -4,6 +4,14 @@ import "leaflet/dist/leaflet.css";
 import { HK_CENTER, routeLabelPoint, routeWaypoints } from "@/lib/mapModel";
 import { buildRouteOffsets } from "@/lib/routeOffset";
 import { useLang } from "@/lib/i18n";
+import {
+  basemapById,
+  basemapTileUrl,
+  isBasemapUsable,
+  labelUrl,
+  readBasemapId,
+  writeBasemapId,
+} from "@/lib/tiles";
 import MapEvents from "./MapEvents";
 import MapControls from "./MapControls";
 import ViewSync from "./ViewSync";
@@ -12,15 +20,6 @@ import RouteLabel from "./RouteLabel";
 import DraftLayer from "./DraftLayer";
 import ShapeLayer from "./ShapeLayer";
 import AnnotationPin from "./AnnotationPin";
-
-const TILE_URL =
-  "https://mapapi.hkmapservice.gov.hk/gs/api/v1.0.0/xyz/basemap/WGS84/{z}/{x}/{y}.png";
-
-// Lands Department GeoInfo Map label overlay (bilingual: tc / en)
-const LABEL_URL = (lang) =>
-  `https://mapapi.hkmapservice.gov.hk/gs/api/v1.0.0/xyz/label/hk/${
-    lang === "en" ? "en" : "tc"
-  }/WGS84/{z}/{x}/{y}.png`;
 
 // Hands the Leaflet instance to the workspace so the PNG / PDF exporters can
 // reuse the live viewport (center, zoom, size) without a second map instance.
@@ -84,6 +83,7 @@ export default function MapCanvas({
   onInsertWaypoint,
   onRemoveWaypoint,
   onMoveRouteLabel,
+  onMoveAnnotation,
   onViewChange,
   canUndo,
   canRedo,
@@ -92,6 +92,14 @@ export default function MapCanvas({
 }) {
   const { lang, t } = useLang();
   const [zoom, setZoom] = useState(doc.view?.zoom ?? 12);
+  // Base map lives in the UI layer only (never in the saved document), and the
+  // choice survives reloads through localStorage.
+  const [basemapId, setBasemapId] = useState(() => readBasemapId());
+  useEffect(() => {
+    writeBasemapId(basemapId);
+  }, [basemapId]);
+  const basemap = basemapById(basemapId);
+  const showLabels = basemap.labelOverlay !== false;
   const draft = useMemo(() => doc.routes.find((route) => route.id === draftId), [doc.routes, draftId]);
   // Partially overlapping routes get a small parallel nudge so their strokes
   // never sit on top of each other; the offset is tapered back to zero at every
@@ -117,25 +125,27 @@ export default function MapCanvas({
       className="h-full w-full"
     >
       <TileLayer
-        key={`basemap-${lang}`}
-        url={TILE_URL}
-        minZoom={10}
-        maxZoom={20}
+        key={`basemap-${basemap.id}-${lang}`}
+        url={basemapTileUrl(basemap.id)}
+        minZoom={basemap.minZoom ?? 10}
+        maxZoom={basemap.maxZoom ?? 20}
         zIndex={1}
         crossOrigin="anonymous"
       />
-      <TileLayer
-        key={`label-${lang}`}
-        url={LABEL_URL(lang)}
-        minZoom={10}
-        maxZoom={20}
-        zIndex={2}
-        opacity={1}
-        crossOrigin="anonymous"
-        className="wl-label-tiles"
-      />
+      {showLabels && (
+        <TileLayer
+          key={`label-${basemap.id}-${lang}`}
+          url={labelUrl(lang)}
+          minZoom={10}
+          maxZoom={20}
+          zIndex={2}
+          opacity={1}
+          crossOrigin="anonymous"
+          className="wl-label-tiles"
+        />
+      )}
       <AttributionControl position="bottomright" prefix={false} />
-      <AttributionSync text={t("底圖 © 地政總署 GeoInfo Map")} />
+      <AttributionSync text={t(basemap.attribution)} />
       <MapBridge mapRef={mapRef} />
       <MapEvents
         mode={mode}
@@ -145,7 +155,17 @@ export default function MapCanvas({
         onViewChange={onViewChange}
       />
       <ViewSync docId={doc.id} view={doc.view} />
-      <MapControls canUndo={canUndo} canRedo={canRedo} onUndo={onUndo} onRedo={onRedo} />
+      <MapControls
+        canUndo={canUndo}
+        canRedo={canRedo}
+        onUndo={onUndo}
+        onRedo={onRedo}
+        basemapId={basemap.id}
+        onBasemapChange={(id) => {
+          const next = basemapById(id);
+          if (isBasemapUsable(next)) setBasemapId(next.id);
+        }}
+      />
 
       <ShapeLayer
         shapes={doc.shapes ?? []}
@@ -167,6 +187,7 @@ export default function MapCanvas({
                 <RouteLine
                   route={route}
                   points={offsets.get(route.id) ?? route.points}
+                  zoom={zoom}
                   selected={selectedId === route.id}
                   interactive={mode === "idle"}
                   onSelect={onSelect}
@@ -202,6 +223,7 @@ export default function MapCanvas({
             zoom={zoom}
             selected={selectedId === note.id}
             onSelect={onSelect}
+            onMove={onMoveAnnotation}
           />
         ))}
     </MapContainer>

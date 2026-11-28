@@ -9,6 +9,105 @@ export const labelUrl = (lang) =>
     lang === "en" ? "en" : "tc"
   }/WGS84/{z}/{x}/{y}.png`;
 
+/* ---------------------------------------------------------------
+ * Base map layers the user can switch between.
+ *   * "lands-vector" / "lands-imagery" — Lands Department GeoInfo
+ *     Map XYZ services (WGS84). Both verified reachable with CORS *.
+ *   * "osm" — OpenStreetMap standard tiles.
+ *   * "maptiler" — MapTiler OMT raster tiles; needs an API key, so the
+ *     entry stays disabled (greyed out) until one is configured.
+ * ------------------------------------------------------------- */
+
+/** MapTiler key — put it in `.env` as VITE_MAPTILER_KEY (never hard-code). */
+export const MAPTILER_KEY = String(import.meta.env?.VITE_MAPTILER_KEY ?? "").trim();
+
+export const MAPTILER_STYLE =
+  String(import.meta.env?.VITE_MAPTILER_STYLE ?? "").trim() || "basic-v2";
+
+export const BASEMAPS = [
+  {
+    id: "lands-vector",
+    label: "地政署矢量地形圖",
+    hint: "向量圖磚，道路與地名清晰",
+    url: BASEMAP_URL,
+    labelOverlay: true,
+    attribution: "底圖 © 地政總署 GeoInfo Map",
+    minZoom: 10,
+    maxZoom: 20,
+  },
+  {
+    id: "lands-imagery",
+    label: "地政署影像地圖",
+    hint: "航拍影像，適合標示實地位置",
+    url: "https://mapapi.hkmapservice.gov.hk/gs/api/v1.0.0/xyz/imagery/WGS84/{z}/{x}/{y}.png",
+    labelOverlay: true,
+    attribution: "底圖 © 地政總署 GeoInfo Map",
+    minZoom: 10,
+    maxZoom: 20,
+  },
+  {
+    id: "osm",
+    label: "OpenStreetMap",
+    hint: "開放街圖，覆蓋全球",
+    url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    labelOverlay: false,
+    attribution: "© OpenStreetMap 貢獻者",
+    minZoom: 10,
+    maxZoom: 19,
+  },
+  {
+    id: "maptiler",
+    label: "MapTiler OMT",
+    hint: "需在 .env 設定 VITE_MAPTILER_KEY 才可使用",
+    url: `https://api.maptiler.com/tiles/${MAPTILER_STYLE}/{z}/{x}/{y}.jpg?key={key}`,
+    labelOverlay: false,
+    attribution: "© MapTiler © OpenStreetMap 貢獻者",
+    minZoom: 10,
+    maxZoom: 20,
+    needsKey: true,
+    available: MAPTILER_KEY.length > 0,
+  },
+];
+
+export const DEFAULT_BASEMAP_ID = "lands-vector";
+const LS_BASEMAP_KEY = "detour:basemap";
+
+export const basemapById = (id) =>
+  BASEMAPS.find((layer) => layer.id === id) || BASEMAPS[0];
+
+/** Is this layer usable right now (MapTiler without a key is not)? */
+export const isBasemapUsable = (layer) => Boolean(layer) && layer.available !== false;
+
+export function readBasemapId() {
+  if (typeof window === "undefined") return DEFAULT_BASEMAP_ID;
+  try {
+    const saved = window.localStorage.getItem(LS_BASEMAP_KEY);
+    const layer = BASEMAPS.find((item) => item.id === saved);
+    // A MapTiler choice saved while a key existed must not break the map
+    // after the key is removed.
+    if (layer && isBasemapUsable(layer)) return layer.id;
+  } catch {
+    /* ignore private-mode failures */
+  }
+  return DEFAULT_BASEMAP_ID;
+}
+
+export function writeBasemapId(id) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(LS_BASEMAP_KEY, id);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Tile template ready for Leaflet / the exporters. */
+export function basemapTileUrl(id) {
+  const layer = basemapById(id);
+  if (!isBasemapUsable(layer)) return basemapById(DEFAULT_BASEMAP_ID).url;
+  return layer.url.replace("{key}", MAPTILER_KEY);
+}
+
 export const fillTileUrl = (template, { x, y, z }) =>
   template
     .replace("{x}", String(x))

@@ -1,13 +1,18 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Circle, Marker, Polyline, Rectangle } from "react-leaflet";
-import { shapeAnchor, shapeBounds, shapeRadius, translateShape } from "@/lib/mapModel";
+import {
+  crossSegments,
+  shapeBounds,
+  shapeLabelPoint,
+  shapeRadius,
+  translateShape,
+} from "@/lib/mapModel";
 import { arrowIcon, bearing, pointIcon, shapeLabelIcon } from "@/lib/shapeIcons";
 import useLongPressDrag from "./useLongPressDrag";
 
 export default function ShapeGlyph({ shape, selected, interactive, onSelect, onMove }) {
   const snapshot = useRef(shape);
   const points = shape.points || [];
-  const anchor = shapeAnchor(shape);
   const filled = shape.filled !== false;
 
   const { dragging, begin } = useLongPressDrag({
@@ -17,6 +22,30 @@ export default function ShapeGlyph({ shape, selected, interactive, onSelect, onM
     },
     onDelta: (dLat, dLng) => {
       onMove(shape.id, translateShape(snapshot.current, dLat, dLng));
+    },
+  });
+
+  // The caption is its own grip: dragging it only moves labelPos, so the
+  // geometry stays exactly where the user drew it (same model as route labels).
+  const labelSnapshot = useRef(shapeLabelPoint(shape));
+  const labelLatest = useRef(null);
+  const [labelPos, setLabelPos] = useState(null);
+
+  const { dragging: labelDragging, begin: beginLabel } = useLongPressDrag({
+    enabled: interactive && Boolean(shape.label?.text) && typeof onMove === "function",
+    onStart: () => {
+      labelSnapshot.current = shapeLabelPoint(shape);
+      labelLatest.current = null;
+    },
+    onDelta: (dLat, dLng) => {
+      const next = [labelSnapshot.current[0] + dLat, labelSnapshot.current[1] + dLng];
+      labelLatest.current = next;
+      setLabelPos(next);
+    },
+    onEnd: () => {
+      if (labelLatest.current) onMove(shape.id, { ...shape, labelPos: labelLatest.current });
+      labelLatest.current = null;
+      setLabelPos(null);
     },
   });
 
@@ -69,6 +98,14 @@ export default function ShapeGlyph({ shape, selected, interactive, onSelect, onM
         points.length > 1 && (
           <Polyline positions={points} interactive={false} pathOptions={pathStyle} />
         )}
+      {crossSegments(shape).map((segment, index) => (
+        <Polyline
+          key={`cross-${index}`}
+          positions={segment}
+          interactive={false}
+          pathOptions={pathStyle}
+        />
+      ))}
       {shape.kind === "arrow" && points.length > 1 && (
         <Marker
           position={points[points.length - 1]}
@@ -117,13 +154,28 @@ export default function ShapeGlyph({ shape, selected, interactive, onSelect, onM
             eventHandlers={hitHandlers}
           />
         )}
+      {crossSegments(shape).map((segment, index) => (
+        <Polyline
+          key={`cross-hit-${index}`}
+          positions={segment}
+          interactive={interactive}
+          pathOptions={hitStyle}
+          eventHandlers={hitHandlers}
+        />
+      ))}
 
       {shape.label?.text && shape.label.show !== false && (
         <Marker
-          position={anchor}
+          position={labelPos ?? shapeLabelPoint(shape)}
           icon={shapeLabelIcon(shape.label)}
-          interactive={false}
-          zIndexOffset={650}
+          interactive={interactive}
+          keyboard={false}
+          zIndexOffset={labelDragging ? 950 : 650}
+          eventHandlers={{
+            click: select,
+            mousedown: beginLabel,
+            touchstart: beginLabel,
+          }}
         />
       )}
     </>

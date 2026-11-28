@@ -85,6 +85,9 @@ const cleanShape = (shape, index) => {
       color: typeof shape?.label?.color === "string" ? shape.label.color : "#12140F",
     },
     name: typeof shape?.name === "string" ? shape.name : `Shape ${index + 1}`,
+    labelPos: isPoint(shape?.labelPos)
+      ? [Number(shape.labelPos[0]), Number(shape.labelPos[1])]
+      : null,
   };
 };
 

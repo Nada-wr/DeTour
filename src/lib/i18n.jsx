@@ -22,6 +22,9 @@ const EN = {
   /* ---- brand ---- */
   "繪路": "De tour",
   "香港改道路線地圖": "Hong Kong detour route map",
+  "替代路線繪製工具": "De tour",
+  "因應道路工程而改道的實用替代路線繪製小工具":
+    "A practical detour-route drawing tool for road works",
 
   /* ---- layer panel ---- */
   "路線與註解": "Routes & annotations",
@@ -117,8 +120,15 @@ const EN = {
   "自訂顏色": "Custom colour",
   "{name}標籤": "{name} label",
 
+  /* ---- dash presets ---- */
+  "箭頭線": "Arrow line",
+  "長虛線": "Long dash",
+
   /* ---- shape kinds ---- */
   "圓形": "Circle",
+  "叉號": "Cross",
+  "點選叉號一端": "Tap one end of the cross",
+  "點選叉號對角": "Tap the opposite corner",
   "方形": "Square",
   "標點": "Marker",
   "箭頭": "Arrow",
@@ -155,8 +165,34 @@ const EN = {
   "我的地圖": "My maps",
   "新增": "New",
   "匯入 KML / GeoJSON": "Import KML / GeoJSON",
+  "下載地圖範圍 PNG": "Download map view as PNG",
+  "下載地圖範圍 PDF": "Download map view as PDF",
+  "匯出快照": "Export snapshot",
+  "匯入快照": "Import snapshot",
+  "正在產生…": "Generating…",
+  "已下載目前地圖範圍 PNG": "Map view downloaded as PNG",
+  "已下載目前地圖範圍 PDF": "Map view downloaded as PDF",
+  "地圖尚未載入完成": "The map has not finished loading yet",
+  "下載失敗，請稍後再試": "Download failed — please try again later",
   "自動儲存於此裝置 · 底圖資料 © 地政總署 GeoInfo Map":
     "Auto-saved on this device · Basemap data © Lands Department GeoInfo Map",
+  "自動儲存於此裝置 · 底圖可切換，版權見地圖右下角":
+    "Auto-saved on this device · Basemap is switchable, credits shown at the bottom right",
+
+  /* ---- basemap switcher ---- */
+  "底圖圖層": "Base map",
+  "地政署矢量地形圖": "Lands Department vector base",
+  "地政署影像地圖": "Lands Department imagery",
+  "OpenStreetMap": "OpenStreetMap",
+  "MapTiler OMT": "MapTiler OMT",
+  "向量圖磚，道路與地名清晰": "Vector tiles with crisp roads and place names",
+  "航拍影像，適合標示實地位置": "Aerial imagery for locating on-the-ground features",
+  "開放街圖，覆蓋全球": "Open map of the world, community maintained",
+  "需在 .env 設定 VITE_MAPTILER_KEY 才可使用":
+    "Requires VITE_MAPTILER_KEY in your .env file",
+  "未設定 API Key": "API key not set",
+  "© OpenStreetMap 貢獻者": "© OpenStreetMap contributors",
+  "© MapTiler © OpenStreetMap 貢獻者": "© MapTiler © OpenStreetMap contributors",
 
   /* ---- workspace / map ---- */
   "地圖文件": "Maps",
@@ -166,6 +202,10 @@ const EN = {
   "縮小": "Zoom out",
   "回到全港視圖": "Back to Hong Kong view",
   "底圖 © 地政總署 GeoInfo Map": "Basemap © Lands Department GeoInfo Map",
+  "復原": "Undo",
+  "重做": "Redo",
+  "上移一層": "Move up one layer",
+  "下移一層": "Move down one layer",
 
   /* ---- data layer ---- */
   "改道方案 {n}": "Detour plan {n}",
@@ -240,8 +280,8 @@ export function LangProvider({ children }) {
     html.lang = lang === "en" ? "en" : "zh-Hant";
     document.title =
       lang === "en"
-        ? "De tour — Detour route planning map"
-        : "De tour — 替代路线规划地图";
+        ? "De tour — Detour route drawing tool"
+        : "De tour — 替代路線繪製工具";
   }, [lang]);
 
   const t = useCallback((key, vars) => translate(lang, key, vars), [lang]);

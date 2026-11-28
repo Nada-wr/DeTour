@@ -117,6 +117,7 @@ export default function Workspace() {
             onInsertWaypoint={ws.insertWaypoint}
             onRemoveWaypoint={ws.removeWaypoint}
             onMoveRouteLabel={ws.moveRouteLabel}
+            onMoveAnnotation={ws.moveAnnotation}
             onViewChange={ws.saveView}
             canUndo={ws.canUndo}
             canRedo={ws.canRedo}
@@ -129,14 +130,14 @@ export default function Workspace() {
       <div className="pointer-events-none absolute inset-0 z-10 shadow-[inset_0_0_140px_rgba(24,30,24,0.1)]" />
 
       {!isDesktop && (
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between p-3">
+        <div className="wl-export-hide pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between p-3">
           <div className="wl-rise pointer-events-auto flex items-center gap-2 rounded-full border border-[#1A1F1A]/10 bg-white/95 px-3 py-2 shadow-sm backdrop-blur-xl">
             <BrandMark className="h-4 w-4 text-[#2F6B4F]" />
-            <span className="font-display text-[13px] tracking-wide text-[#1A1F1A]">
-              {t("繪路")}
+            <span className="max-w-[104px] truncate font-display text-[12px] tracking-wide text-[#1A1F1A]">
+              {t("替代路線繪製工具")}
             </span>
-            <span className="h-3 w-px bg-[#1A1F1A]/10" />
-            <span className="max-w-[110px] truncate text-[11px] text-[#1A1F1A]/50">
+            <span className="h-3 w-px bg-[#1A1F1A]/10 max-[430px]:hidden" />
+            <span className="max-w-[96px] truncate text-[11px] text-[#1A1F1A]/50 max-[430px]:hidden">
               {doc.name || t("未命名地圖")}
             </span>
           </div>
@@ -154,7 +155,7 @@ export default function Workspace() {
 
       {!isDesktop && mobilePanel ? (
         <div
-          className="fixed inset-0 z-30 bg-[#1A1F1A]/25 backdrop-blur-[2px]"
+          className="wl-export-hide fixed inset-0 z-30 bg-[#1A1F1A]/25 backdrop-blur-[2px]"
           onClick={() => setMobilePanel(null)}
         />
       ) : null}
@@ -162,6 +163,7 @@ export default function Workspace() {
       <aside
         className={cn(
           panelShell,
+          "wl-export-hide",
           isDesktop
             ? "absolute bottom-4 left-4 top-4 z-40 w-[292px] rounded-[22px]"
             : "fixed inset-y-0 left-0 z-40 w-[86%] max-w-[320px] rounded-r-[26px]",
@@ -178,6 +180,7 @@ export default function Workspace() {
       <aside
         className={cn(
           panelShell,
+          "wl-export-hide",
           isDesktop
             ? "absolute bottom-4 right-4 top-4 z-40 w-[352px] rounded-[22px]"
             : "fixed inset-y-0 right-0 z-40 w-[90%] max-w-[360px] rounded-l-[26px]",

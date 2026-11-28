@@ -5,21 +5,27 @@ import { shapeKind } from "@/lib/mapModel";
 import ShapeMenu from "./ShapeMenu";
 import { useLang } from "@/lib/i18n";
 
-function DockBtn({ children, onClick, primary, disabled }) {
+function DockBtn({ icon, label, children, onClick, primary, disabled }) {
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
+      aria-label={typeof label === "string" ? label : undefined}
+      title={typeof label === "string" ? label : undefined}
       className={cn(
-        "flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] transition",
+        "wl-dock-btn flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] transition",
         primary
           ? "bg-[#2F6B4F] font-medium text-white hover:bg-[#285c43]"
           : "text-[#1A1F1A]/65 hover:bg-[#1A1F1A]/[0.06] hover:text-[#1A1F1A]",
         disabled && "pointer-events-none opacity-35",
       )}
     >
-      {children}
+      {icon ?? children}
+      {label ? (
+        // Only the icon survives below 768px; the text stays in aria-label / title.
+        <span className="wl-dock-label whitespace-nowrap">{label}</span>
+      ) : null}
     </button>
   );
 }
@@ -58,7 +64,7 @@ export default function ToolDock({
     : "";
 
   return (
-    <div className="fixed bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-[#1A1F1A]/10 bg-white/95 p-1.5 shadow-[0_20px_45px_-20px_rgba(26,31,26,0.45)] backdrop-blur-xl min-[1100px]:left-[340px] min-[1100px]:translate-x-0">
+    <div className="wl-export-hide fixed bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-[#1A1F1A]/10 bg-white/95 p-1.5 shadow-[0_20px_45px_-20px_rgba(26,31,26,0.45)] backdrop-blur-xl min-[1100px]:left-[340px] min-[1100px]:translate-x-0">
       {mode === "draw" ? (
         <>
           {routing ? (
@@ -67,50 +73,62 @@ export default function ToolDock({
             <span className="ml-2.5 h-2 w-2 rounded-full bg-[#2F6B4F]" />
           )}
           <span className="px-2.5 text-[11.5px] text-[#1A1F1A]/70">{routeHint}</span>
-          <DockBtn primary onClick={onFinishRoute} disabled={routing || points < 2}>
-            <Check className="h-3.5 w-3.5" />
-            {t("完成路線")}
-          </DockBtn>
-          <DockBtn onClick={onCancel} disabled={routing}>
-            <X className="h-3.5 w-3.5" />
-            {t("取消")}
-          </DockBtn>
+          <DockBtn
+            primary
+            onClick={onFinishRoute}
+            disabled={routing || points < 2}
+            icon={<Check className="h-3.5 w-3.5" />}
+            label={t("完成路線")}
+          />
+          <DockBtn
+            onClick={onCancel}
+            disabled={routing}
+            icon={<X className="h-3.5 w-3.5" />}
+            label={t("取消")}
+          />
         </>
       ) : mode === "shape" ? (
         <>
           <span className="ml-2.5 h-2 w-2 rounded-full bg-[#2F6B4F]" />
           <span className="px-2.5 text-[11.5px] text-[#1A1F1A]/70">{shapeHint}</span>
           {shapeKindId === "polyline" && (
-            <DockBtn primary onClick={onFinishShape} disabled={shapePoints < 2}>
-              <Check className="h-3.5 w-3.5" />
-              {t("完成圖形")}
-            </DockBtn>
+            <DockBtn
+              primary
+              onClick={onFinishShape}
+              disabled={shapePoints < 2}
+              icon={<Check className="h-3.5 w-3.5" />}
+              label={t("完成圖形")}
+            />
           )}
-          <DockBtn onClick={onCancel}>
-            <X className="h-3.5 w-3.5" />
-            {t("取消")}
-          </DockBtn>
+          <DockBtn
+            onClick={onCancel}
+            icon={<X className="h-3.5 w-3.5" />}
+            label={t("取消")}
+          />
         </>
       ) : mode === "annotate" ? (
         <>
           <span className="px-3 text-[12px] text-[#1A1F1A]/60">{t("點擊地圖放置文字")}</span>
-          <DockBtn onClick={onCancel}>
-            <X className="h-3.5 w-3.5" />
-            {t("取消")}
-          </DockBtn>
+          <DockBtn
+            onClick={onCancel}
+            icon={<X className="h-3.5 w-3.5" />}
+            label={t("取消")}
+          />
         </>
       ) : (
         <>
-          <DockBtn onClick={onAddRoute}>
-            <RouteIcon className="h-4 w-4" />
-            {t("新增路線")}
-          </DockBtn>
+          <DockBtn
+            onClick={onAddRoute}
+            icon={<RouteIcon className="h-4 w-4" />}
+            label={t("新增路線")}
+          />
           <span className="h-4 w-px bg-[#1A1F1A]/10" />
           <div className="relative">
-            <DockBtn onClick={() => setMenuOpen((open) => !open)}>
-              <Shapes className="h-4 w-4" />
-              {t("新增圖形")}
-            </DockBtn>
+            <DockBtn
+              onClick={() => setMenuOpen((open) => !open)}
+              icon={<Shapes className="h-4 w-4" />}
+              label={t("新增圖形")}
+            />
             {menuOpen && (
               <ShapeMenu
                 onPick={(kind) => {
@@ -121,10 +139,11 @@ export default function ToolDock({
             )}
           </div>
           <span className="h-4 w-px bg-[#1A1F1A]/10" />
-          <DockBtn onClick={onAddAnnotation}>
-            <Type className="h-4 w-4" />
-            {t("新增文字")}
-          </DockBtn>
+          <DockBtn
+            onClick={onAddAnnotation}
+            icon={<Type className="h-4 w-4" />}
+            label={t("新增文字")}
+          />
         </>
       )}
     </div>
