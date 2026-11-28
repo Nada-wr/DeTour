@@ -1,0 +1,230 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 40 30% 96%;
+    --foreground: 140 10% 8%;
+    --card: 0 0% 100%;
+    --card-foreground: 140 10% 8%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 140 10% 8%;
+    --primary: 140 10% 8%;
+    --primary-foreground: 40 30% 96%;
+    --secondary: 40 18% 90%;
+    --secondary-foreground: 140 10% 8%;
+    --muted: 40 18% 90%;
+    --muted-foreground: 140 6% 40%;
+    --accent: 40 18% 90%;
+    --accent-foreground: 140 10% 8%;
+    --destructive: 8 70% 48%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 40 12% 82%;
+    --input: 40 12% 82%;
+    --ring: 140 10% 8%;
+    --chart-1: 14 72% 56%;
+    --chart-2: 40 65% 52%;
+    --chart-3: 152 28% 38%;
+    --chart-4: 200 45% 40%;
+    --chart-5: 265 30% 48%;
+    --radius: 0.9rem;
+    --font-heading: "Fraunces", "Noto Serif TC", ui-serif, Georgia, serif;
+    --font-body: "Inter", "Noto Sans TC", ui-sans-serif, system-ui, sans-serif;
+    --font-display: "Fraunces", "Noto Serif TC", ui-serif, Georgia, serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --sidebar-background: 0 0% 98%;
+    --sidebar-foreground: 240 5.3% 26.1%;
+    --sidebar-primary: 240 5.9% 10%;
+    --sidebar-primary-foreground: 0 0% 98%;
+    --sidebar-accent: 240 4.8% 95.9%;
+    --sidebar-accent-foreground: 240 5.9% 10%;
+    --sidebar-border: 220 13% 91%;
+    --sidebar-ring: 217.2 91.2% 59.8%;
+  }
+
+  .dark {
+    --background: 0 0% 3.9%;
+    --foreground: 0 0% 98%;
+    --card: 0 0% 3.9%;
+    --card-foreground: 0 0% 98%;
+    --popover: 0 0% 3.9%;
+    --popover-foreground: 0 0% 98%;
+    --primary: 0 0% 98%;
+    --primary-foreground: 0 0% 9%;
+    --secondary: 0 0% 14.9%;
+    --secondary-foreground: 0 0% 98%;
+    --muted: 0 0% 14.9%;
+    --muted-foreground: 0 0% 63.9%;
+    --accent: 0 0% 14.9%;
+    --accent-foreground: 0 0% 98%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 0 0% 14.9%;
+    --input: 0 0% 14.9%;
+    --ring: 0 0% 83.1%;
+    --chart-1: 220 70% 50%;
+    --chart-2: 160 60% 45%;
+    --chart-3: 30 80% 55%;
+    --chart-4: 280 65% 60%;
+    --chart-5: 340 75% 55%;
+    --sidebar-background: 240 5.9% 10%;
+    --sidebar-foreground: 240 4.8% 95.9%;
+    --sidebar-primary: 224.3 76.3% 48%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 240 3.7% 15.9%;
+    --sidebar-accent-foreground: 240 4.8% 95.9%;
+    --sidebar-border: 240 3.7% 15.9%;
+    --sidebar-ring: 217.2 91.2% 59.8%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground font-body;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+}
+
+/* ---------- map ---------- */
+.leaflet-container {
+  background: #e6e0d3;
+  font-family: var(--font-body);
+  outline: none;
+}
+.leaflet-container.wl-drawing {
+  cursor: crosshair;
+}
+.leaflet-control-attribution {
+  background: rgba(255, 255, 255, 0.82) !important;
+  color: #4a5047 !important;
+  font-size: 10px !important;
+  padding: 2px 9px !important;
+  border-radius: 8px 0 0 0;
+  backdrop-filter: blur(8px);
+}
+.leaflet-control-attribution a {
+  color: #2f5c45 !important;
+}
+/* Small screens: keep the credit line clear of the floating tool dock. */
+@media (max-width: 720px) {
+  .leaflet-bottom.leaflet-right {
+    bottom: 76px;
+    max-width: calc(100vw - 20px);
+  }
+  .leaflet-control-attribution {
+    font-size: 9px !important;
+    padding: 2px 7px !important;
+    white-space: normal;
+    line-height: 1.35;
+    border-radius: 8px !important;
+    max-width: calc(100vw - 20px);
+  }
+}
+.wl-label-tiles {
+  pointer-events: none;
+}
+.wl-label,
+.wl-anno {
+  background: transparent !important;
+  border: none !important;
+}
+
+/* ---------- range ---------- */
+.wl-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(26, 31, 26, 0.15);
+  outline: none;
+  cursor: pointer;
+}
+.wl-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #2f6b4f;
+  border: 2px solid #fcfbf7;
+  box-shadow: 0 1px 5px rgba(26, 31, 26, 0.35);
+  transition: transform 0.15s ease;
+}
+.wl-range::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+.wl-range::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border: 2px solid #fcfbf7;
+  border-radius: 50%;
+  background: #2f6b4f;
+  box-shadow: 0 1px 5px rgba(26, 31, 26, 0.35);
+}
+
+/* ---------- scroll ---------- */
+.wl-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(26, 31, 26, 0.18) transparent;
+}
+.wl-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.wl-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.wl-scroll::-webkit-scrollbar-thumb {
+  background: rgba(26, 31, 26, 0.18);
+  border-radius: 999px;
+}
+
+@keyframes wl-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.wl-rise {
+  animation: wl-rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ---------- long-press drag ---------- */
+body.wl-grabbing,
+body.wl-grabbing .leaflet-container,
+body.wl-grabbing * {
+  cursor: grabbing !important;
+}
+.wl-drawing .leaflet-container {
+  cursor: crosshair;
+}
+.wl-wp,
+.wl-wp div {
+  cursor: grab;
+}
+.wl-wp-add,
+.wl-wp-add div {
+  cursor: copy;
+}
+.wl-label-chip {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ---------- export ---------- */
+/* While a PNG / PDF frame is being composed the on-map chrome (zoom pill,
+   drawing toolbar, draft layer) is hidden so it never bleeds into the capture. */
+.wl-exporting .leaflet-control-container,
+.wl-exporting .wl-export-hide {
+  visibility: hidden !important;
+}

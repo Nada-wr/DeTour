@@ -1,0 +1,63 @@
+import { memo, useMemo, useRef, useState } from "react";
+import { Marker } from "react-leaflet";
+import { divIcon } from "leaflet";
+import { escapeHtml } from "@/lib/mapModel";
+import useLongPressDrag from "./useLongPressDrag";
+
+function RouteLabel({ route, point, onMove, onSelect }) {
+  const snapshot = useRef(point);
+  const latest = useRef(null);
+  const [pos, setPos] = useState(null);
+
+  const { begin } = useLongPressDrag({
+    enabled: Boolean(onMove),
+    onStart: () => {
+      snapshot.current = point;
+      latest.current = null;
+    },
+    onDelta: (dLat, dLng) => {
+      const next = [snapshot.current[0] + dLat, snapshot.current[1] + dLng];
+      latest.current = next;
+      setPos(next);
+    },
+    onEnd: () => {
+      if (latest.current) onMove(route.id, latest.current);
+      latest.current = null;
+      setPos(null);
+    },
+  });
+
+  const icon = useMemo(
+    () =>
+      divIcon({
+        className: "wl-label",
+        iconSize: [0, 0],
+        iconAnchor: [0, 0],
+        html: `<div class="wl-label-chip" style="transform:translate(-50%,-175%);display:inline-flex;align-items:center;gap:6px;max-width:220px;padding:4px 10px 4px 8px;border-radius:999px;background:rgba(255,255,255,0.97);box-shadow:0 4px 14px rgba(18,20,15,0.2);font-family:var(--font-body);font-size:12px;font-weight:600;letter-spacing:0.01em;color:#14180F;white-space:nowrap;border:1px solid rgba(20,24,15,0.08);cursor:grab"><span style="display:inline-block;width:7px;height:7px;border-radius:999px;background:${route.color};flex:none"></span><span style="overflow:hidden;text-overflow:ellipsis">${escapeHtml(route.name)}</span></div>`,
+      }),
+    [route.color, route.name],
+  );
+
+  return (
+    <Marker
+      position={pos ?? point}
+      icon={icon}
+      interactive
+      keyboard={false}
+      zIndexOffset={800}
+      eventHandlers={{
+        click: (event) => {
+          event.originalEvent?.stopPropagation?.();
+          onSelect?.(route.id);
+        },
+        mousedown: begin,
+        touchstart: begin,
+      }}
+    />
+  );
+}
+
+// A label only depends on its own route and anchor point, so it can skip the
+// re-render storm a big document triggers on every view change.
+export default memo(RouteLabel);
+
