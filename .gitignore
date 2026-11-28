@@ -9,3 +9,6 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .idea
+log2.txt
+lr.txt
+rv.txt
