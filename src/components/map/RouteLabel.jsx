@@ -2,11 +2,12 @@ import { memo, useMemo, useRef, useState } from "react";
 import { Marker } from "react-leaflet";
 import { divIcon } from "leaflet";
 import { escapeHtml } from "@/lib/mapModel";
-import useLongPressDrag from "./useLongPressDrag";
+import useLongPressDrag, { useGripPointers } from "./useLongPressDrag";
 
 function RouteLabel({ route, point, onMove, onSelect, typeLabel, original = true, interactive = true }) {
   const snapshot = useRef(point);
   const latest = useRef(null);
+  const markerRef = useRef(null);
   const [pos, setPos] = useState(null);
 
   const { begin } = useLongPressDrag({
@@ -27,13 +28,17 @@ function RouteLabel({ route, point, onMove, onSelect, typeLabel, original = true
     },
   });
 
+  // Touch and pointer presses bypass Leaflet's layer events, so the grip node
+  // itself carries the hold detection.
+  useGripPointers([markerRef], begin);
+
   const icon = useMemo(
     () =>
       divIcon({
-        className: "wl-label",
+        className: "wl-label wl-grip",
         iconSize: [0, 0],
         iconAnchor: [0, 0],
-        html: `<div class="wl-label-chip" style="transform:translate(-50%,-175%);display:inline-flex;align-items:center;gap:6px;max-width:250px;padding:4px 10px 4px 8px;border-radius:999px;background:rgba(255,255,255,0.97);box-shadow:0 4px 14px rgba(18,20,15,0.2);font-family:var(--font-body);font-size:12px;font-weight:600;letter-spacing:0.01em;color:#14180F;white-space:nowrap;border:1px solid rgba(20,24,15,0.08);cursor:grab"><span style="display:inline-block;width:7px;height:7px;border-radius:999px;background:${route.color};flex:none"></span><span style="overflow:hidden;text-overflow:ellipsis">${escapeHtml(route.name)}</span>${
+        html: `<div class="wl-label-chip wl-grip" style="transform:translate(-50%,-175%);display:inline-flex;align-items:center;gap:6px;max-width:250px;padding:4px 10px 4px 8px;border-radius:999px;background:rgba(255,255,255,0.97);box-shadow:0 4px 14px rgba(18,20,15,0.2);font-family:var(--font-body);font-size:12px;font-weight:600;letter-spacing:0.01em;color:#14180F;white-space:nowrap;border:1px solid rgba(20,24,15,0.08);cursor:grab"><span style="display:inline-block;width:7px;height:7px;border-radius:999px;background:${route.color};flex:none"></span><span style="overflow:hidden;text-overflow:ellipsis">${escapeHtml(route.name)}</span>${
           typeLabel
             ? `<span class="wl-route-type" style="display:inline-block;padding:1px 6px;border-radius:6px;font-size:10px;font-weight:700;letter-spacing:0.02em;line-height:1.5;background:${
                 original ? "#2F6E4F" : "#C1552A"
@@ -46,6 +51,7 @@ function RouteLabel({ route, point, onMove, onSelect, typeLabel, original = true
 
   return (
     <Marker
+      ref={markerRef}
       position={pos ?? point}
       icon={icon}
       interactive={interactive}
@@ -59,7 +65,6 @@ function RouteLabel({ route, point, onMove, onSelect, typeLabel, original = true
                 onSelect?.(route.id);
               },
               mousedown: begin,
-              touchstart: begin,
             }
           : {}
       }

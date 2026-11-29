@@ -6,7 +6,7 @@ const MOVE_PATH =
 
 export const handleIcon = (color, selected) =>
   divIcon({
-    className: "wl-label",
+    className: "wl-label wl-grip",
     iconSize: [22, 22],
     iconAnchor: [11, 11],
     html: `<div style="width:22px;height:22px;border-radius:999px;background:${
@@ -21,7 +21,7 @@ export const pointIcon = (color, scale = 1) => {
   const size = Math.max(8, Math.round(18 * scale));
   const border = Math.max(2, Math.round(3 * Math.min(scale, 1.6)));
   return divIcon({
-    className: "wl-label",
+    className: "wl-label wl-grip",
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
     html: `<div style="width:${size}px;height:${size}px;border-radius:999px;background:${color};border:${border}px solid #FFFFFF;box-shadow:0 2px 7px rgba(18,20,15,0.35);cursor:move"></div>`,
@@ -36,7 +36,7 @@ export const pointIcon = (color, scale = 1) => {
 export const crossIcon = (color, scale = 1) => {
   const size = Math.max(10, Math.round(20 * scale));
   return divIcon({
-    className: "wl-label",
+    className: "wl-label wl-grip",
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
     html: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke-linecap="round" style="display:block;cursor:move"><path d="M5 5 19 19M19 5 5 19" stroke="#FFFFFF" stroke-width="7"/><path d="M5 5 19 19M19 5 5 19" stroke="${color}" stroke-width="3.6"/></svg>`,
@@ -90,7 +90,7 @@ export const worksIcon = (selected = false, pending = false) =>
 
 export const shapeLabelIcon = (label) =>
   divIcon({
-    className: "wl-label",
+    className: "wl-label wl-grip",
     iconSize: [0, 0],
     iconAnchor: [0, 0],
     html: `<div style="transform:translate(-50%,-190%);display:inline-block;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,0.94);box-shadow:0 2px 10px rgba(18,20,15,0.18);font-family:var(--font-body);font-size:${
