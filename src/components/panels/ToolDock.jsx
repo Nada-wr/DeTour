@@ -106,6 +106,23 @@ export default function ToolDock({
             label={t("取消")}
           />
         </>
+      ) : mode === "diversion" ? (
+        <>
+          {routing ? (
+            <Loader2 className="ml-2.5 h-3.5 w-3.5 animate-spin text-[#C1552A]" />
+          ) : (
+            <span className="ml-2.5 h-2 w-2 rounded-full bg-[#C1552A]" />
+          )}
+          <span className="px-2.5 text-[11.5px] text-[#1A1F1A]/70">
+            {routing ? t("正在規劃替代路線…") : t("在地圖上點選工程位置")}
+          </span>
+          <DockBtn
+            onClick={onCancel}
+            disabled={routing}
+            icon={<X className="h-3.5 w-3.5" />}
+            label={t("取消")}
+          />
+        </>
       ) : mode === "annotate" ? (
         <>
           <span className="px-3 text-[12px] text-[#1A1F1A]/60">{t("點擊地圖放置文字")}</span>

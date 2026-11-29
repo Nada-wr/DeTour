@@ -100,6 +100,12 @@
 .leaflet-container.wl-drawing {
   cursor: crosshair;
 }
+/* While a layer is being picked (stops, worksite, shapes) the tap has to reach
+   the map itself: the route hit test runs against the geometry in screen pixels,
+   so an SVG path (its stroke or halo) must never swallow the click. */
+.leaflet-container.wl-drawing .leaflet-overlay-pane svg path.leaflet-interactive {
+  pointer-events: none;
+}
 .leaflet-control-attribution {
   background: rgba(255, 255, 255, 0.82) !important;
   color: #4a5047 !important;
@@ -221,18 +227,18 @@ body.wl-grabbing * {
   -webkit-user-select: none;
 }
 
-/* ---------- export ---------- */
-/* Screenshot capture state. For the duration of a PNG / PDF grab the page
-   carries `body.exporting`: every bit of app chrome and every on-map control is
-   hidden, while the map itself and the attribution strip stay visible (tile
-   licensing requires the credits to travel with the snapshot). */
-body.exporting .wl-export-hide,
-body.exporting .leaflet-control-container .leaflet-control:not(.leaflet-control-attribution),
-body.exporting .leaflet-control-container .leaflet-top,
-body.exporting .leaflet-control-container .leaflet-bottom.leaflet-left,
-.wl-exporting .leaflet-control-container,
-.wl-exporting .wl-export-hide {
+/* ---------- present mode ---------- */
+/* Hand-screenshot state. Tapping the eye toggle puts `body.ui-hidden` on the
+   page: every menu, panel and on-map control steps aside, while the map itself
+   and the attribution strip stay visible (tile licensing requires the credits to
+   travel with any screenshot). Press Esc, or tap the faded toggle hotspot, to
+   bring the chrome back. */
+body.ui-hidden .wl-export-hide,
+body.ui-hidden .leaflet-control-container .leaflet-control:not(.leaflet-control-attribution),
+body.ui-hidden .leaflet-control-container .leaflet-top,
+body.ui-hidden .leaflet-control-container .leaflet-bottom.leaflet-left {
   visibility: hidden !important;
+  pointer-events: none !important;
 }
 
 /* ---------- tool dock ---------- */

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMap } from "react-leaflet";
-import { Check, Compass, Layers, Lock, Minus, Plus, Redo2, Undo2 } from "lucide-react";
+import { Check, Compass, Eye, EyeOff, Layers, Lock, Minus, Plus, Redo2, Undo2 } from "lucide-react";
 import { HK_CENTER } from "@/lib/mapModel";
 import { BASEMAPS, isBasemapUsable } from "@/lib/tiles";
 import { useLang } from "@/lib/i18n";
@@ -31,7 +31,7 @@ function BasemapButton({ basemapId, onBasemapChange }) {
   }, [open]);
 
   return (
-    <div ref={wrapRef} className="relative">
+    <div ref={wrapRef} className="wl-export-hide relative">
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
@@ -98,6 +98,48 @@ function BasemapButton({ basemapId, onBasemapChange }) {
   );
 }
 
+/**
+ * Screenshot helper sitting at the very top of the control stack: hides every
+ * menu, panel and on-map control (see `body.ui-hidden` in index.css) so the map
+ * can be captured by hand. While hidden, the toggle parks itself in the bottom
+ * right corner, clear of the attribution strip, so tapping it again — or
+ * pressing Esc — brings everything back.
+ */
+function ChromeToggle() {
+  const { t } = useLang();
+  const [hidden, setHidden] = useState(false);
+
+  useEffect(() => {
+    document.body.classList.toggle("ui-hidden", hidden);
+    return () => document.body.classList.remove("ui-hidden");
+  }, [hidden]);
+
+  useEffect(() => {
+    if (!hidden) return undefined;
+    const onKey = (event) => {
+      if (event.key === "Escape") setHidden(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [hidden]);
+
+  const label = hidden ? t("顯示所有選單及 UI") : t("隱藏所有選單及 UI");
+  return (
+    <button
+      type="button"
+      onClick={() => setHidden((prev) => !prev)}
+      aria-label={label}
+      aria-pressed={hidden}
+      title={label}
+      className={`grid h-9 w-9 place-items-center rounded-full border border-[#1A1F1A]/10 bg-white/95 text-[#1A1F1A]/70 shadow-[0_16px_36px_-18px_rgba(26,31,26,0.45)] backdrop-blur-xl transition hover:bg-white hover:text-[#1A1F1A] ${
+        hidden ? "fixed bottom-12 right-3 z-[900]" : ""
+      }`}
+    >
+      {hidden ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+    </button>
+  );
+}
+
 export default function MapControls({
   canUndo,
   canRedo,
@@ -109,9 +151,10 @@ export default function MapControls({
   const { t } = useLang();
   const map = useMap();
   return (
-    <div className="wl-export-hide absolute bottom-20 right-3 z-[800] flex flex-col items-center gap-1.5 min-[1100px]:bottom-4 min-[1100px]:right-[380px]">
+    <div className="absolute bottom-20 right-3 z-[800] flex flex-col items-center gap-1.5 min-[1100px]:bottom-4 min-[1100px]:right-[380px]">
+      <ChromeToggle />
       <BasemapButton basemapId={basemapId} onBasemapChange={onBasemapChange} />
-      <div className="flex flex-col overflow-hidden rounded-full border border-[#1A1F1A]/10 bg-white/95 shadow-[0_16px_36px_-18px_rgba(26,31,26,0.45)] backdrop-blur-xl">
+      <div className="wl-export-hide flex flex-col overflow-hidden rounded-full border border-[#1A1F1A]/10 bg-white/95 shadow-[0_16px_36px_-18px_rgba(26,31,26,0.45)] backdrop-blur-xl">
         <button
           type="button"
           className={btn}

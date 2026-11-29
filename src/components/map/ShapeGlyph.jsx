@@ -1,18 +1,25 @@
 import { useRef, useState } from "react";
 import { Circle, Marker, Polyline, Rectangle } from "react-leaflet";
 import {
-  crossSegments,
   shapeBounds,
   shapeLabelPoint,
   shapeRadius,
+  shapeScale,
+  shapeScaledPoints,
   translateShape,
 } from "@/lib/mapModel";
-import { arrowIcon, bearing, pointIcon, shapeLabelIcon } from "@/lib/shapeIcons";
+import { arrowIcon, bearing, crossIcon, pointIcon, shapeLabelIcon } from "@/lib/shapeIcons";
 import useLongPressDrag from "./useLongPressDrag";
 
 export default function ShapeGlyph({ shape, selected, interactive, onSelect, onMove }) {
   const snapshot = useRef(shape);
-  const points = shape.points || [];
+  // The size slider is applied here, at render time, so `shape.points` stays the
+  // geometry the user drew and dragging never fights with resizing.
+  const points = shapeScaledPoints(shape);
+  const scale = shapeScale(shape);
+  // The cross behaves like the dot: one point, one small icon. Only the glyph
+  // differs, so both kinds share the same marker block below.
+  const isPoint = shape.kind === "point" || shape.kind === "cross";
   const filled = shape.filled !== false;
 
   const { dragging, begin } = useLongPressDrag({
@@ -98,14 +105,6 @@ export default function ShapeGlyph({ shape, selected, interactive, onSelect, onM
         points.length > 1 && (
           <Polyline positions={points} interactive={false} pathOptions={pathStyle} />
         )}
-      {crossSegments(shape).map((segment, index) => (
-        <Polyline
-          key={`cross-${index}`}
-          positions={segment}
-          interactive={false}
-          pathOptions={pathStyle}
-        />
-      ))}
       {shape.kind === "arrow" && points.length > 1 && (
         <Marker
           position={points[points.length - 1]}
@@ -118,10 +117,14 @@ export default function ShapeGlyph({ shape, selected, interactive, onSelect, onM
         />
       )}
 
-      {shape.kind === "point" && points.length > 0 && (
+      {isPoint && points.length > 0 && (
         <Marker
           position={points[0]}
-          icon={pointIcon(shape.color)}
+          icon={
+            shape.kind === "cross"
+              ? crossIcon(shape.color, scale)
+              : pointIcon(shape.color, scale)
+          }
           draggable={false}
           interactive={interactive}
           zIndexOffset={dragging ? 900 : selected ? 600 : 300}
@@ -154,15 +157,6 @@ export default function ShapeGlyph({ shape, selected, interactive, onSelect, onM
             eventHandlers={hitHandlers}
           />
         )}
-      {crossSegments(shape).map((segment, index) => (
-        <Polyline
-          key={`cross-hit-${index}`}
-          positions={segment}
-          interactive={interactive}
-          pathOptions={hitStyle}
-          eventHandlers={hitHandlers}
-        />
-      ))}
 
       {shape.label?.text && shape.label.show !== false && (
         <Marker

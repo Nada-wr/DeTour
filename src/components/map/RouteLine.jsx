@@ -9,7 +9,7 @@ import {
   routeLegMidpoints,
   routeWaypoints,
 } from "@/lib/mapModel";
-import { routeArrowIcon } from "@/lib/shapeIcons";
+import { routeArrowIcon, worksIcon } from "@/lib/shapeIcons";
 
 const waypointIcon = (color, kind) =>
   divIcon({
@@ -30,6 +30,11 @@ const addIcon = (color) =>
     iconAnchor: [10, 10],
     html: `<div style="width:20px;height:20px;border-radius:999px;background:rgba(255,255,255,0.96);border:1px dashed ${color};color:${color};display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;line-height:1;box-shadow:0 2px 6px rgba(18,20,15,0.18)">+</div>`,
   });
+
+// "Arrow line" chevrons: 3× the previous 16 px head. The icon is anchored by its
+// centre on a point that sits exactly on the polyline, so the larger head stays
+// nailed to the route at every zoom level.
+const ARROW_SIZE = 48;
 
 function RouteLine({
   route,
@@ -113,11 +118,27 @@ function RouteLine({
         }}
       />
 
+      {/* The worksite a diversion was routed around stays on the map so it can
+          be re-picked or removed later. */}
+      {route.works && (
+        <Marker
+          position={route.works}
+          icon={worksIcon(selected)}
+          zIndexOffset={640}
+          eventHandlers={{
+            click: (event) => {
+              event.originalEvent?.stopPropagation?.();
+              onSelect?.(route.id);
+            },
+          }}
+        />
+      )}
+
       {heads.map((head, index) => (
         <Marker
           key={`arrow-${index}`}
           position={head.at}
-          icon={routeArrowIcon(route.color, head.bearing)}
+          icon={routeArrowIcon(route.color, head.bearing, ARROW_SIZE)}
           interactive={false}
           zIndexOffset={320}
         />

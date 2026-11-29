@@ -34,9 +34,51 @@ export const HK_CENTER = [22.355, 114.135];
 export const uid = (prefix) =>
   `${prefix}_${Math.random().toString(36).slice(2, 8)}${Date.now().toString(36).slice(-3)}`;
 
-export const makeRoute = (index, points = []) => ({
+/** Route kinds: the first route of a document is the original, the rest are detours. */
+export const ROUTE_ORIGINAL = "original";
+export const ROUTE_DETOUR = "detour";
+
+/**
+ * A route's kind. Documents saved before this feature have no `type`, so the
+ * index decides: entry 0 is the original, every later entry is a detour.
+ */
+export const routeTypeOf = (route, index = 0) => {
+  if (route?.type === ROUTE_DETOUR) return ROUTE_DETOUR;
+  if (route?.type === ROUTE_ORIGINAL) return ROUTE_ORIGINAL;
+  return index > 0 ? ROUTE_DETOUR : ROUTE_ORIGINAL;
+};
+
+export const isDetourRoute = (route, index = 0) => routeTypeOf(route, index) === ROUTE_DETOUR;
+
+/**
+ * Keeps exactly one original route per document and stamps a kind on every
+ * route, so the invariant survives deletions, reordering and legacy imports.
+ */
+export function normalizeRouteTypes(routes = []) {
+  let seenOriginal = false;
+  return routes.map((route, index) => {
+    let type = routeTypeOf(route, index);
+    if (type === ROUTE_ORIGINAL) {
+      if (seenOriginal) type = ROUTE_DETOUR;
+      else seenOriginal = true;
+    }
+    return route?.type === type ? route : { ...route, type };
+  });
+}
+
+export const routeTypeLabel = (type, lang) =>
+  lang
+    ? translate(lang, type === ROUTE_DETOUR ? "替代路線" : "原定路線")
+    : tGlobal(type === ROUTE_DETOUR ? "替代路線" : "原定路線");
+
+export const makeRoute = (index, points = [], type = index > 0 ? ROUTE_DETOUR : ROUTE_ORIGINAL) => ({
   id: uid("route"),
-  name: tGlobal("改道方案 {n}", { n: index + 1 }),
+  // `type` drives the card badge, the map label and the detour workflow.
+  type,
+  name:
+    type === ROUTE_DETOUR
+      ? tGlobal("替代路線 {n}", { n: index + 1 })
+      : tGlobal("原定路線"),
   color: PALETTE[index % PALETTE.length],
   weight: 5,
   dash: "solid",
@@ -48,6 +90,9 @@ export const makeRoute = (index, points = []) => ({
   // points   = the road-following geometry returned by OSRM.
   waypoints: points.length > 1 ? [points[0], points[points.length - 1]] : [...points],
   labelPos: null,
+  // Detour routes remember the worksite they were routed around (null for the
+  // original route). Saved with the document so the marker survives reloads.
+  works: null,
 });
 
 const isLatLng = (value) =>
@@ -131,11 +176,34 @@ export const SHAPE_KINDS = [
   { id: "point", label: "標點", picks: 1, hints: ["點選標示位置"] },
   { id: "arrow", label: "箭頭", picks: 2, hints: ["點選箭頭起點", "點選箭頭指向"] },
   { id: "line", label: "直線", picks: 2, hints: ["點選起點", "點選終點"] },
-  { id: "cross", label: "叉號", picks: 2, hints: ["點選叉號一端", "點選叉號對角"] },
+  { id: "cross", label: "叉號", picks: 1, hints: ["點選叉號位置"] },
   { id: "polyline", label: "折線", picks: 0, hints: ["逐點點擊，完成後按「完成圖形」"] },
 ];
 
 export const shapeKind = (id) => SHAPE_KINDS.find((kind) => kind.id === id) || SHAPE_KINDS[0];
+
+/**
+ * Every shape carries a "size" percentage that scales its geometry about its
+ * own anchor. Scaling only happens while rendering, so the size slider never
+ * rewrites `points`: dragging and resizing stay independent, undo / redo keeps
+ * working, and documents saved before this field existed still open correctly.
+ */
+export const SHAPE_SIZE_MIN = 20;
+export const SHAPE_SIZE_MAX = 200;
+
+// Every kind starts at 100%: the cross is a point marker now (a small × pinned
+// to one spot), so it shares the same baseline as the dot.
+export const shapeSizeDefault = () => 100;
+
+export const shapeSize = (shape) => {
+  const value = Number(shape?.size);
+  if (Number.isFinite(value) && value > 0) {
+    return Math.min(SHAPE_SIZE_MAX, Math.max(SHAPE_SIZE_MIN, value));
+  }
+  return shapeSizeDefault(shape?.kind);
+};
+
+export const shapeScale = (shape) => shapeSize(shape) / 100;
 
 export const makeShape = (kind, points, index = 0) => ({
   id: uid("shape"),
@@ -146,6 +214,7 @@ export const makeShape = (kind, points, index = 0) => ({
   opacity: 0.95,
   filled: true,
   visible: true,
+  size: shapeSizeDefault(kind),
   label: { text: "", show: true, size: 13, color: "#12140F" },
   labelPos: null,
 });
@@ -229,47 +298,43 @@ export function arrowHeadsAlong(points = [], { zoom = 14, spacingPx = 92 } = {})
   return out;
 }
 
-export const shapeRadius = (shape) =>
-  shape.points?.length > 1 ? distanceMeters(shape.points[0], shape.points[1]) : 0;
+/** Rendered radius — already includes the size slider, so exports match the map. */
+export const shapeRadius = (shape) => {
+  const points = shapeScaledPoints(shape);
+  return points.length > 1 ? distanceMeters(points[0], points[1]) : 0;
+};
 
 export function shapeAnchor(shape) {
   const points = shape.points || [];
   if (!points.length) return HK_CENTER;
-  if (shape.kind === "circle" || shape.kind === "point") return points[0];
+  // The cross is a single-point marker now, so it anchors on that spot just
+  // like the dot does.
+  if (shape.kind === "circle" || shape.kind === "point" || shape.kind === "cross") {
+    return points[0];
+  }
   if (shape.kind === "rect") {
     const [[lat1, lng1], [lat2, lng2]] = points;
     return [(lat1 + lat2) / 2, (lng1 + lng2) / 2];
   }
-  // Two-pick strokes (line / arrow / cross) are centred on the box they span,
-  // so the caption never lands on top of one of the picked corners.
-  if (
-    (shape.kind === "line" || shape.kind === "arrow" || shape.kind === "cross") &&
-    points.length >= 2
-  ) {
+  // Two-pick strokes (line / arrow) are centred on the box they span, so the
+  // caption never lands on top of one of the picked corners.
+  if ((shape.kind === "line" || shape.kind === "arrow") && points.length >= 2) {
     const [[lat1, lng1], [lat2, lng2]] = points;
     return [(lat1 + lat2) / 2, (lng1 + lng2) / 2];
   }
   return midPoint(points);
 }
 
-/**
- * A "cross" (×) is drawn inside the box spanned by its two picked corners:
- * both diagonals, so the two strokes always cross at the centre.
- */
-export function crossSegments(shape) {
+/** Shape points with the size slider applied, scaled about the shape anchor. */
+export function shapeScaledPoints(shape) {
   const points = (shape?.points ?? []).filter(isLatLng);
-  if (points.length < 2) return [];
-  const [[lat1, lng1], [lat2, lng2]] = points;
-  return [
-    [
-      [lat1, lng1],
-      [lat2, lng2],
-    ],
-    [
-      [lat1, lng2],
-      [lat2, lng1],
-    ],
-  ];
+  const scale = shapeScale(shape);
+  if (!points.length || scale === 1) return points;
+  const [anchorLat, anchorLng] = shapeAnchor(shape);
+  return points.map(([lat, lng]) => [
+    anchorLat + (lat - anchorLat) * scale,
+    anchorLng + (lng - anchorLng) * scale,
+  ]);
 }
 
 /** Where a shape caption sits — follows the user drag when set, like routeLabelPoint. */
@@ -279,7 +344,7 @@ export function shapeLabelPoint(shape) {
 }
 
 export function shapeBounds(shape) {
-  const [[lat1, lng1], [lat2, lng2]] = shape.points;
+  const [[lat1, lng1], [lat2, lng2]] = shapeScaledPoints(shape);
   return [
     [Math.min(lat1, lat2), Math.min(lng1, lng2)],
     [Math.max(lat1, lat2), Math.max(lng1, lng2)],
@@ -321,142 +386,133 @@ export const emptyDoc = (name = tGlobal("未命名地圖")) => ({
 });
 
 export function sampleDoc() {
-  const mak = (index, name, color, weight, dash, points, distance, duration) => ({
-    ...makeRoute(index, points),
-    name,
-    color,
-    weight,
-    dash,
-    distance,
-    duration,
-  });
+  // The worked example the app seeds on a first visit. Kept 1:1 with
+  // "示例：昭信路改道.geojson": three arrow routes (昭信路 closed for works plus
+  // the two signed detours), one note on the worksite and a cross marker.
+  const mak = (index, name, color, weight, dash, points) => {
+    const distance = Math.round(lineLengthKm(points) * 1000);
+    return {
+      ...makeRoute(index, points),
+      name,
+      color,
+      weight,
+      dash,
+      distance,
+      // Roughly the 43 km/h average the routing engine reports.
+      duration: Math.round(distance / 11.9),
+    };
+  };
 
   return {
-    id: "doc_sample_v2",
-    name: "彌敦道工程 · 改道方案",
+    id: "doc_sample_v3",
+    name: "示例：昭信路改道",
     updatedAt: Date.now(),
-    view: { center: [22.3195, 114.1685], zoom: 15 },
+    view: { center: [22.31535, 114.26708], zoom: 16 },
     routes: [
       mak(
         0,
-        "主要改道 · 經洗衣街",
+        "昭信路",
         "#E2603A",
-        5,
-        "solid",
+        2,
+        "arrow",
         [
-          [22.31185, 114.17063],
-          [22.31188, 114.17029],
-          [22.31277, 114.16963],
-          [22.3127, 114.16922],
-          [22.31266, 114.16899],
-          [22.31253, 114.16825],
-          [22.31245, 114.16788],
-          [22.31239, 114.16738],
-          [22.31237, 114.16723],
-          [22.31242, 114.16706],
-          [22.31464, 114.16675],
-          [22.31578, 114.16656],
-          [22.31681, 114.16639],
-          [22.31748, 114.16628],
-          [22.31858, 114.16609],
-          [22.31891, 114.16602],
-          [22.31997, 114.1658],
-          [22.32023, 114.16575],
-          [22.32057, 114.16568],
-          [22.3211, 114.16558],
-          [22.32187, 114.16541],
-          [22.32245, 114.16527],
-          [22.32277, 114.16523],
-          [22.32325, 114.16513],
-          [22.32361, 114.16506],
-          [22.32503, 114.16478],
-          [22.32568, 114.16419],
-          [22.3259, 114.16426],
-          [22.32621, 114.16454],
-          [22.32638, 114.16516],
-          [22.32641, 114.16581],
-          [22.32642, 114.16616],
-          [22.32645, 114.16689],
-          [22.32648, 114.16749],
-          [22.32649, 114.16774],
-          [22.32647, 114.16803],
-          [22.32649, 114.16853],
-          [22.32534, 114.16876],
-          [22.32533, 114.16906],
-          [22.32538, 114.16933],
-          [22.32603, 114.16919],
+          [22.313129, 114.266645], [22.313332, 114.266880], [22.313662, 114.267296], [22.313686, 114.267326],
+          [22.313780, 114.267441], [22.313832, 114.267505], [22.313986, 114.267686], [22.314498, 114.268231],
+          [22.314669, 114.268413], [22.314949, 114.268685], [22.315073, 114.268812], [22.316199, 114.269889],
+          [22.316317, 114.269998], [22.316394, 114.270055], [22.316440, 114.270085], [22.316470, 114.270075],
+          [22.316501, 114.270071], [22.316568, 114.270027], [22.316628, 114.269985], [22.316681, 114.269938],
+          [22.316816, 114.269787], [22.317005, 114.269566], [22.317039, 114.269523],
         ],
-        2757,
-        231,
       ),
       mak(
         1,
-        "備用改道 · 經新填地街",
+        "經坑口市中心",
         "#2F6E8F",
-        4,
-        "dash",
+        2,
+        "arrow",
         [
-          [22.31185, 114.17063],
-          [22.31088, 114.17056],
-          [22.31092, 114.17101],
-          [22.3114, 114.17092],
-          [22.3117, 114.17086],
-          [22.31286, 114.17063],
-          [22.31315, 114.17058],
-          [22.31386, 114.17043],
-          [22.31429, 114.17034],
-          [22.31487, 114.17023],
-          [22.31536, 114.17012],
-          [22.31593, 114.17],
-          [22.3165, 114.16989],
-          [22.31681, 114.16982],
-          [22.31741, 114.1697],
-          [22.31793, 114.1696],
-          [22.31823, 114.16953],
-          [22.31854, 114.16947],
-          [22.31914, 114.16935],
-          [22.31921, 114.16882],
-          [22.31932, 114.16869],
-          [22.32059, 114.16844],
-          [22.32077, 114.16869],
-          [22.32084, 114.16911],
-          [22.32094, 114.16963],
-          [22.32107, 114.17019],
-          [22.32115, 114.17061],
-          [22.32125, 114.1712],
-          [22.32235, 114.17107],
-          [22.3238, 114.17077],
-          [22.32426, 114.17024],
-          [22.32417, 114.16968],
-          [22.3243, 114.16953],
-          [22.32487, 114.16944],
-          [22.32538, 114.16933],
-          [22.32603, 114.16919],
+          [22.313120, 114.266634], [22.313332, 114.266880], [22.313662, 114.267296], [22.313686, 114.267326],
+          [22.313780, 114.267441], [22.314436, 114.266652], [22.314586, 114.266473], [22.314600, 114.266456],
+          [22.314989, 114.265990], [22.315034, 114.265931], [22.315080, 114.265865], [22.315120, 114.265795],
+          [22.315133, 114.265748], [22.315136, 114.265735], [22.315143, 114.265698], [22.315145, 114.265652],
+          [22.315140, 114.265611], [22.315125, 114.265555], [22.315099, 114.265491], [22.315057, 114.265415],
+          [22.314922, 114.265286], [22.314736, 114.265107], [22.314714, 114.265069], [22.314696, 114.265030],
+          [22.314683, 114.264988], [22.314674, 114.264946], [22.314668, 114.264892], [22.314670, 114.264837],
+          [22.314679, 114.264784], [22.314695, 114.264733], [22.314717, 114.264684], [22.315024, 114.264320],
+          [22.315087, 114.264246], [22.315213, 114.264096], [22.315276, 114.264021], [22.315339, 114.263946],
+          [22.315447, 114.263818], [22.315507, 114.263747], [22.315556, 114.263689], [22.315599, 114.263679],
+          [22.315661, 114.263665], [22.315668, 114.263664], [22.315708, 114.263660], [22.315769, 114.263659],
+          [22.315853, 114.263670], [22.315929, 114.263725], [22.315988, 114.263768], [22.316106, 114.263869],
+          [22.316197, 114.263951], [22.316403, 114.264141], [22.316419, 114.264156], [22.316474, 114.264206],
+          [22.316506, 114.264238], [22.316597, 114.264326], [22.316723, 114.264445], [22.316837, 114.264554],
+          [22.317295, 114.265031], [22.317298, 114.265034], [22.317532, 114.265231], [22.317694, 114.265317],
+          [22.317866, 114.265374], [22.318218, 114.265426], [22.318589, 114.265476], [22.318657, 114.265482],
+          [22.318684, 114.265485], [22.318771, 114.265493], [22.318837, 114.265504], [22.318932, 114.265514],
+          [22.319003, 114.265520], [22.319074, 114.265525], [22.319203, 114.265536], [22.319194, 114.265647],
+          [22.319184, 114.265777], [22.319153, 114.266020], [22.319080, 114.266369], [22.318988, 114.266778],
+          [22.318979, 114.266820], [22.318891, 114.267107], [22.318800, 114.267322], [22.318748, 114.267430],
+          [22.318667, 114.267573], [22.318606, 114.267676], [22.318517, 114.267813], [22.318459, 114.267894],
+          [22.318388, 114.267991], [22.318307, 114.268093], [22.318038, 114.268431], [22.317929, 114.268568],
+          [22.317603, 114.268979], [22.317530, 114.269072], [22.317456, 114.269164], [22.317433, 114.269194],
+          [22.317320, 114.269336], [22.317206, 114.269479], [22.317162, 114.269534], [22.317002, 114.269735],
+          [22.316863, 114.269911], [22.316821, 114.269973], [22.316788, 114.270028], [22.316762, 114.270088],
+          [22.316732, 114.270173], [22.316709, 114.270254], [22.316711, 114.270293], [22.316706, 114.270332],
+          [22.316697, 114.270365], [22.316683, 114.270396], [22.316661, 114.270429], [22.316635, 114.270455],
+          [22.316607, 114.270475], [22.316578, 114.270489], [22.316551, 114.270497], [22.316524, 114.270501],
+          [22.316497, 114.270501], [22.316460, 114.270494], [22.316435, 114.270484], [22.316431, 114.270483],
+          [22.316403, 114.270467], [22.316378, 114.270446], [22.316356, 114.270422], [22.316338, 114.270394],
+          [22.316325, 114.270363], [22.316318, 114.270338], [22.316313, 114.270313], [22.316312, 114.270273],
+          [22.316318, 114.270233], [22.316330, 114.270195], [22.316349, 114.270160], [22.316373, 114.270130],
+          [22.316403, 114.270105], [22.316421, 114.270094], [22.316440, 114.270085], [22.316470, 114.270075],
+          [22.316501, 114.270071], [22.316568, 114.270027], [22.316628, 114.269985], [22.316681, 114.269938],
+          [22.316816, 114.269787], [22.317005, 114.269566], [22.317048, 114.269511], [22.317064, 114.269491],
         ],
-        2329,
-        231,
+      ),
+      mak(
+        2,
+        "銀澳路只可右轉",
+        "#3F7A5A",
+        2,
+        "arrow",
+        [
+          [22.314481, 114.266725], [22.313901, 114.267422], [22.313832, 114.267505], [22.313739, 114.267564],
+          [22.313713, 114.267534], [22.313606, 114.267400], [22.313245, 114.266943], [22.313213, 114.266906],
+          [22.312999, 114.266659], [22.312732, 114.266404], [22.312608, 114.266313], [22.312430, 114.266183],
+          [22.312276, 114.266071], [22.312239, 114.266036], [22.312178, 114.265978], [22.312112, 114.265946],
+          [22.312064, 114.265926], [22.311987, 114.265898], [22.311910, 114.265865], [22.311871, 114.265869],
+          [22.311832, 114.265871], [22.311776, 114.265858], [22.311733, 114.265840], [22.311680, 114.265812],
+          [22.311637, 114.265779], [22.311602, 114.265745], [22.311577, 114.265715], [22.311553, 114.265682],
+          [22.311533, 114.265642], [22.311511, 114.265587], [22.311492, 114.265488], [22.311493, 114.265451],
+          [22.311501, 114.265389], [22.311516, 114.265346], [22.311537, 114.265306], [22.311569, 114.265264],
+          [22.311607, 114.265232], [22.311660, 114.265201], [22.311713, 114.265179], [22.311757, 114.265173],
+          [22.311811, 114.265174], [22.311865, 114.265185], [22.311917, 114.265204], [22.311957, 114.265228],
+          [22.311995, 114.265257], [22.312030, 114.265290], [22.312065, 114.265331], [22.312088, 114.265364],
+          [22.312109, 114.265406], [22.312125, 114.265450], [22.312138, 114.265498], [22.312146, 114.265554],
+          [22.312149, 114.265596], [22.312168, 114.265673], [22.312193, 114.265744], [22.312222, 114.265803],
+          [22.312251, 114.265848], [22.312285, 114.265885], [22.312330, 114.265928], [22.312656, 114.266193],
+          [22.312858, 114.266372], [22.313074, 114.266581], [22.313125, 114.266641],
+        ],
       ),
     ],
     annotations: [
       {
-        ...makeAnnotation([22.3193, 114.1694]),
-        text: "工程封閉 · 亞皆老街口",
-        color: "#B23A48",
+        ...makeAnnotation([22.314349, 114.268262]),
+        text: "維修工程位置",
+        color: "#E2603A",
         fontSize: 14,
-        rotation: -4,
-      },
-      {
-        ...makeAnnotation([22.31185, 114.17063]),
-        text: "改道起點",
-        fontSize: 13,
-      },
-      {
-        ...makeAnnotation([22.32603, 114.16919]),
-        text: "改道終點",
-        fontSize: 13,
+        rotation: 0,
       },
     ],
-    shapes: [],
+    shapes: [
+      {
+        ...makeShape("cross", [[22.314377, 114.268107]], 0),
+        color: "#E2603A",
+        weight: 3,
+        opacity: 0.95,
+        filled: true,
+        label: { text: "", show: true, size: 13, color: "#12140F" },
+      },
+    ],
   };
 }
 

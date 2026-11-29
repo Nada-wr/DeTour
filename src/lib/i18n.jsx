@@ -105,6 +105,7 @@ const EN = {
   "刪除圖形": "Delete shape",
   "圖形顏色": "Shape colour",
   "填充顏色": "Fill colour",
+  "尺寸": "Size",
   "線條粗細": "Line weight",
   "透明度": "Opacity",
   "標籤字體大小": "Label size",
@@ -127,8 +128,7 @@ const EN = {
   /* ---- shape kinds ---- */
   "圓形": "Circle",
   "叉號": "Cross",
-  "點選叉號一端": "Tap one end of the cross",
-  "點選叉號對角": "Tap the opposite corner",
+  "點選叉號位置": "Tap where the cross goes",
   "方形": "Square",
   "標點": "Marker",
   "箭頭": "Arrow",
@@ -165,34 +165,33 @@ const EN = {
   "我的地圖": "My maps",
   "新增": "New",
   "匯入 KML / GeoJSON": "Import KML / GeoJSON",
-  "下載地圖範圍 PNG": "Download map view as PNG",
-  "下載地圖範圍 PDF": "Download map view as PDF",
   "匯出快照": "Export snapshot",
   "匯入快照": "Import snapshot",
-  "正在產生…": "Generating…",
-  "已下載目前地圖範圍 PNG": "Map view downloaded as PNG",
-  "已下載目前地圖範圍 PDF": "Map view downloaded as PDF",
-  "地圖尚未載入完成": "The map has not finished loading yet",
-  "下載失敗，請稍後再試": "Download failed — please try again later",
   "自動儲存於此裝置 · 底圖資料 © 地政總署 GeoInfo Map":
     "Auto-saved on this device · Basemap data © Lands Department GeoInfo Map",
   "自動儲存於此裝置 · 底圖可切換，版權見地圖右下角":
     "Auto-saved on this device · Basemap is switchable, credits shown at the bottom right",
+
+  "隱藏所有選單及 UI": "Hide all menus & UI",
+  "顯示所有選單及 UI": "Show all menus & UI",
 
   /* ---- basemap switcher ---- */
   "底圖圖層": "Base map",
   "地政署矢量地形圖": "Lands Department vector base",
   "地政署影像地圖": "Lands Department imagery",
   "OpenStreetMap": "OpenStreetMap",
-  "MapTiler OMT": "MapTiler OMT",
+  "OpenFreeMap Positron": "OpenFreeMap Positron",
+  "OpenFreeMap Bright": "OpenFreeMap Bright",
   "向量圖磚，道路與地名清晰": "Vector tiles with crisp roads and place names",
   "航拍影像，適合標示實地位置": "Aerial imagery for locating on-the-ground features",
   "開放街圖，覆蓋全球": "Open map of the world, community maintained",
-  "需在 .env 設定 VITE_MAPTILER_KEY 才可使用":
-    "Requires VITE_MAPTILER_KEY in your .env file",
-  "未設定 API Key": "API key not set",
+  "淺色矢量底圖，線條柔和，適合疊加路線":
+    "Light vector basemap, soft lines that keep routes readable",
+  "彩色矢量底圖，地物分明，適合匯報":
+    "Colourful vector basemap with clearly separated features",
   "© OpenStreetMap 貢獻者": "© OpenStreetMap contributors",
-  "© MapTiler © OpenStreetMap 貢獻者": "© MapTiler © OpenStreetMap contributors",
+  "© OpenFreeMap © OpenMapTiles · 資料 © OpenStreetMap 貢獻者":
+    "© OpenFreeMap © OpenMapTiles · Data © OpenStreetMap contributors",
 
   /* ---- workspace / map ---- */
   "地圖文件": "Maps",
@@ -218,6 +217,40 @@ const EN = {
   "檔案內沒有可匯入的路線、圖形或註解":
     "The file contains no routes, shapes or annotations to import",
   "路線 {n}": "Route {n}",
+  "原定路線": "Original route",
+  "替代路線 {n}": "Diversion {n}",
+  "替代路線": "Diversion",
+  "工程位置": "Worksite",
+  "尚未指定工程位置": "No worksite yet",
+  "尚未繪製替代路線": "Diversion not drawn yet",
+  "選擇工程位置": "Pick worksite",
+  "清除工程位置": "Clear worksite",
+  "重新規劃替代路線": "Re-plan diversion",
+  "新增路線類型": "New route type",
+  "手動新增": "Add manually",
+  "自動新增": "Add automatically",
+  "手動新增：自行在地圖點選途經點": "Manual — pick the stops yourself on the map",
+  "自動新增：在原定路線點選工程位置，自動繞行":
+    "Automatic — tap a worksite on the original route and let the diversion be routed around it",
+  "請在原定路線上點選工程位置": "Please tap a worksite on the original route",
+  "原定路線尚未完成，無法產生替代路線":
+    "The original route is not finished yet, so no diversion can be generated",
+  "請先點選工程位置": "Pick the worksite first",
+  "替代路線仍然穿過工程位置，請再試一次":
+    "The diversion still crosses the worksite — please try again",
+  "替代路線的起點或終點偏離原定路線，請再試一次":
+    "The diversion's start or end drifted away from the original route — please try again",
+  "找不到可繞開工程位置的行車路線，請重新選點":
+    "No road route around that worksite was found — please pick another spot",
+  "無法自動規劃替代路線，請手動繪製":
+    "No automatic diversion was possible — please draw it by hand",
+  "無法產生替代路線，請檢查網絡後重試":
+    "Could not generate the diversion — check the connection and try again",
+  "規劃失敗 ，請手動選擇。": "Planning failed — please choose the route manually.",
+  "正在規劃替代路線…": "Planning the diversion…",
+  "已產生替代路線": "Diversion created",
+  "在地圖上點選工程位置": "Tap the worksite on the map",
+  "第 {n} 條": "No. {n}",
   "文字註解": "Text annotation",
   "匯入地圖": "Imported map",
 };

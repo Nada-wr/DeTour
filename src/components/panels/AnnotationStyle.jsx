@@ -19,7 +19,7 @@ export default function AnnotationStyle({ note, onUpdate }) {
       <RangeRow
         label={t("字體大小")}
         value={note.fontSize}
-        min={8}
+        min={2}
         max={48}
         step={1}
         suffix=" px"

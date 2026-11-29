@@ -1,6 +1,6 @@
 import { Eye, EyeOff, Tag, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { shapeKind } from "@/lib/mapModel";
+import { shapeKind, shapeSize, SHAPE_SIZE_MAX, SHAPE_SIZE_MIN } from "@/lib/mapModel";
 import { Field, IconBtn, OrderBtns, RangeRow, Swatches, ToggleRow } from "./Controls";
 import { useLang } from "@/lib/i18n";
 
@@ -74,6 +74,15 @@ export default function ShapeCard({ shape, ws, first, last }) {
               onChange={(color) => ws.updateShape(shape.id, { color })}
             />
           </Field>
+          <RangeRow
+            label={t("尺寸")}
+            value={shapeSize(shape)}
+            min={SHAPE_SIZE_MIN}
+            max={SHAPE_SIZE_MAX}
+            step={5}
+            suffix="%"
+            onChange={(size) => ws.updateShape(shape.id, { size })}
+          />
           <RangeRow
             label={t("線條粗細")}
             value={shape.weight}

@@ -1,17 +1,27 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
-import { AttributionControl, MapContainer, TileLayer, useMap } from "react-leaflet";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AttributionControl, Marker, MapContainer, TileLayer, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
-import { HK_CENTER, routeLabelPoint, routeWaypoints } from "@/lib/mapModel";
+import {
+  HK_CENTER,
+  ROUTE_ORIGINAL,
+  routeLabelPoint,
+  routeTypeLabel,
+  routeTypeOf,
+  routeWaypoints,
+} from "@/lib/mapModel";
+import { worksIcon } from "@/lib/shapeIcons";
 import { buildRouteOffsets } from "@/lib/routeOffset";
 import { useLang } from "@/lib/i18n";
 import {
   basemapById,
   basemapTileUrl,
   isBasemapUsable,
+  isVectorBasemap,
   labelUrl,
   readBasemapId,
   writeBasemapId,
 } from "@/lib/tiles";
+import VectorBasemap from "./VectorBasemap";
 import MapEvents from "./MapEvents";
 import MapControls from "./MapControls";
 import ViewSync from "./ViewSync";
@@ -32,6 +42,68 @@ function MapBridge({ mapRef }) {
       if (mapRef.current === map) mapRef.current = null;
     };
   }, [map, mapRef]);
+  return null;
+}
+
+/**
+ * Wheel zoom the way MapLibre does it: the wheel only moves a *target* zoom,
+ * and the map eases towards it frame by frame (fractional zoom, no snapping),
+ * so one notch of the wheel is a small continuous step instead of a hard jump
+ * of a whole zoom level.
+ */
+const WHEEL_PX_PER_ZOOM_LEVEL = 420;
+const WHEEL_EASE = 0.22;
+
+function SmoothWheelZoom() {
+  const map = useMap();
+
+  useEffect(() => {
+    const container = map.getContainer();
+    // Leaflet's own handler jumps by whole levels — replaced entirely.
+    map.scrollWheelZoom.disable();
+
+    let target = map.getZoom();
+    let current = target;
+    let frame = 0;
+    let anchor = null;
+
+    const tick = () => {
+      const diff = target - current;
+      if (Math.abs(diff) < 0.002) {
+        current = target;
+        map.setZoomAround(anchor ?? map.getCenter(), current, { animate: false });
+        frame = 0;
+        return;
+      }
+      current += diff * WHEEL_EASE;
+      map.setZoomAround(anchor ?? map.getCenter(), current, { animate: false });
+      frame = requestAnimationFrame(tick);
+    };
+
+    const onWheel = (event) => {
+      // Trackpads report tiny deltas, mice report ~100 per notch; both are
+      // normalised to CSS pixels before being turned into a zoom distance.
+      event.preventDefault();
+      const unit =
+        event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? container.clientHeight : 1;
+      const delta = event.deltaY * unit;
+      if (!delta) return;
+      const point = map.mouseEventToLatLng(event);
+      if (point) anchor = point;
+      const min = map.getMinZoom();
+      const max = map.getMaxZoom();
+      target = Math.min(max, Math.max(min, target - delta / WHEEL_PX_PER_ZOOM_LEVEL));
+      if (!frame) frame = requestAnimationFrame(tick);
+    };
+
+    container.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      container.removeEventListener("wheel", onWheel);
+      if (frame) cancelAnimationFrame(frame);
+      if (!map.scrollWheelZoom.enabled()) map.scrollWheelZoom.enable();
+    };
+  }, [map]);
+
   return null;
 }
 
@@ -74,6 +146,7 @@ export default function MapCanvas({
   routing,
   shapeKind,
   shapePoints,
+  pendingWorks,
   selectedId,
   onMapClick,
   onMapDoubleClick,
@@ -100,6 +173,30 @@ export default function MapCanvas({
   }, [basemapId]);
   const basemap = basemapById(basemapId);
   const showLabels = basemap.labelOverlay !== false;
+  // Smooth (fractional) zoom fires zoomend on every animation frame. The view
+  // is collapsed into one trailing update so the workspace tree is not
+  // re-rendered dozens of times per second while the user scrolls.
+  const viewTimer = useRef(0);
+  const pendingView = useRef(null);
+  const pushView = useCallback(
+    (next) => {
+      pendingView.current = next;
+      if (viewTimer.current) return;
+      viewTimer.current = window.setTimeout(() => {
+        viewTimer.current = 0;
+        const latest = pendingView.current;
+        pendingView.current = null;
+        if (latest) onViewChange?.(latest);
+      }, 220);
+    },
+    [onViewChange],
+  );
+  useEffect(
+    () => () => {
+      if (viewTimer.current) window.clearTimeout(viewTimer.current);
+    },
+    [],
+  );
   const draft = useMemo(() => doc.routes.find((route) => route.id === draftId), [doc.routes, draftId]);
   // Partially overlapping routes get a small parallel nudge so their strokes
   // never sit on top of each other; the offset is tapered back to zero at every
@@ -110,11 +207,17 @@ export default function MapCanvas({
   );
 
   return (
+    // zoomSnap={0} keeps Leaflet on fractional zoom levels so SmoothWheelZoom
+    // can ease through 0.x steps instead of snapping to whole levels.
     <MapContainer
       center={doc.view?.center ?? HK_CENTER}
       zoom={doc.view?.zoom ?? 12}
       minZoom={10}
       maxZoom={20}
+      zoomSnap={0}
+      zoomDelta={1}
+      wheelPxPerZoomLevel={WHEEL_PX_PER_ZOOM_LEVEL}
+      wheelDebounceTime={16}
       zoomControl={false}
       maxBounds={[
         [22.02, 113.6],
@@ -124,14 +227,23 @@ export default function MapCanvas({
       attributionControl={false}
       className="h-full w-full"
     >
-      <TileLayer
-        key={`basemap-${basemap.id}-${lang}`}
-        url={basemapTileUrl(basemap.id)}
-        minZoom={basemap.minZoom ?? 10}
-        maxZoom={basemap.maxZoom ?? 20}
-        zIndex={1}
-        crossOrigin="anonymous"
-      />
+      {isVectorBasemap(basemap) ? (
+        <VectorBasemap
+          key={`basemap-${basemap.id}`}
+          styleUrl={basemap.styleUrl}
+          minZoom={basemap.minZoom ?? 10}
+          maxZoom={basemap.maxZoom ?? 20}
+        />
+      ) : (
+        <TileLayer
+          key={`basemap-${basemap.id}-${lang}`}
+          url={basemapTileUrl(basemap.id)}
+          minZoom={basemap.minZoom ?? 10}
+          maxZoom={basemap.maxZoom ?? 20}
+          zIndex={1}
+          crossOrigin="anonymous"
+        />
+      )}
       {showLabels && (
         <TileLayer
           key={`label-${basemap.id}-${lang}`}
@@ -147,12 +259,13 @@ export default function MapCanvas({
       <AttributionControl position="bottomright" prefix={false} />
       <AttributionSync text={t(basemap.attribution)} />
       <MapBridge mapRef={mapRef} />
+      <SmoothWheelZoom />
       <MapEvents
         mode={mode}
         onMapClick={onMapClick}
         onMapDoubleClick={onMapDoubleClick}
-        onZoom={setZoom}
-        onViewChange={onViewChange}
+        onZoom={(value) => setZoom(Math.round(value))}
+        onViewChange={pushView}
       />
       <ViewSync docId={doc.id} view={doc.view} />
       <MapControls
@@ -180,8 +293,10 @@ export default function MapCanvas({
           drawn last, so it sits on top of the map. */}
       {[...doc.routes]
         .reverse()
-        .map((route) =>
-          route.visible ? (
+        .map((route) => {
+          const index = doc.routes.indexOf(route);
+          const type = routeTypeOf(route, index);
+          return route.visible ? (
             <Fragment key={route.id}>
               {route.id !== draftId && (
                 <RouteLine
@@ -205,13 +320,22 @@ export default function MapCanvas({
                     point={routeLabelPoint(route)}
                     onMove={onMoveRouteLabel}
                     onSelect={onSelect}
+                    typeLabel={routeTypeLabel(type, lang)}
+                    original={type === ROUTE_ORIGINAL}
+                    interactive={mode === "idle"}
                   />
                 )}
             </Fragment>
-          ) : null,
-        )}
+          ) : null;
+        })}
 
       {draft && <DraftLayer route={draft} routing={routing} />}
+
+      {/* Worksite tapped while a diversion is being planned: shown immediately,
+          before the routing service answers. */}
+      {pendingWorks && (
+        <Marker position={pendingWorks} icon={worksIcon(false, true)} interactive={false} zIndexOffset={900} />
+      )}
 
       {doc.annotations
         .filter((note) => note.visible !== false)

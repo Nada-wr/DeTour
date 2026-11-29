@@ -6,6 +6,10 @@ import {
   makeAnnotation,
   makeRoute,
   makeShape,
+  normalizeRouteTypes,
+  ROUTE_DETOUR,
+  ROUTE_ORIGINAL,
+  routeTypeOf,
   routeWaypoints,
   sampleDoc,
   shapeKind,
@@ -14,16 +18,37 @@ import { loadActiveId, loadDocs, loadSeeded, saveActiveId, saveDocs, saveSeeded 
 import { downloadFile, docToGeoJSON, docToKML, parseGeoFile } from "./geoFiles";
 import { docToSnapshot, parseSnapshot, snapshotFileName } from "./docSnapshot";
 import { planPath } from "./routing";
+import {
+  detourFailureMessage,
+  planDetour,
+  snapToLine,
+  snapToLineOnScreen,
+  WORKS_SNAP_M,
+  WORKS_TAP_PX,
+} from "./detour";
 import { tGlobal } from "@/lib/i18n";
 
 const HISTORY_LIMIT = 60;
 const REORDERABLE = ["route", "shape", "annotation"];
-const SAMPLE_DOC_ID = "doc_sample_v2";
+const SAMPLE_DOC_ID = "doc_sample_v3";
 const LEGACY_SAMPLE_IDS = ["doc_sample"];
+// Example sheets seeded by earlier builds. They are dropped on load so an
+// installed copy picks up the bundled 昭信路 example, but only while they are
+// still the untouched example — a renamed sheet is the user's own work.
+const OUTDATED_SAMPLE_IDS = ["doc_sample_v2"];
+const isOutdatedSample = (item) =>
+  OUTDATED_SAMPLE_IDS.includes(item?.id) && item?.name === "彌敦道工程 · 改道方案";
 
 /** A sheet with nothing drawn on it — used to decide whether the sample is needed. */
 function isBlankDoc(item) {
   return !(item.routes?.length || item.annotations?.length || item.shapes?.length);
+}
+
+/** The document's single original route, if it has one yet. */
+function originalRouteOf(target) {
+  const routes = target?.routes ?? [];
+  const index = routes.findIndex((route, i) => routeTypeOf(route, i) === ROUTE_ORIGINAL);
+  return index < 0 ? null : routes[index];
 }
 
 export function useWorkspace() {
@@ -35,6 +60,12 @@ export function useWorkspace() {
   const [routing, setRouting] = useState(false);
   const [shapeKindId, setShapeKindId] = useState(null);
   const [shapePoints, setShapePoints] = useState([]);
+  // A document may only hold one original route; adding another one asks the
+  // user whether to pick the stops themselves or automate a diversion.
+  const [newRoutePrompt, setNewRoutePrompt] = useState(false);
+  // Worksite tapped on the original route, and the detour being re-planned (if any).
+  const [pendingWorks, setPendingWorks] = useState(null);
+  const [diversionTarget, setDiversionTarget] = useState(null);
   const [historyTick, setHistoryTick] = useState(0);
   const backupRef = useRef(null);
   const routeSeqRef = useRef(0);
@@ -47,14 +78,19 @@ export function useWorkspace() {
   const draftIdRef = useRef(null);
 
   useEffect(() => {
-    const stored = (loadDocs() ?? []).filter((item) => !LEGACY_SAMPLE_IDS.includes(item.id));
+    const stored = (loadDocs() ?? [])
+      .filter((item) => !LEGACY_SAMPLE_IDS.includes(item.id) && !isOutdatedSample(item))
+      // Older documents predate route kinds: stamp them on load so the cards,
+      // labels and the detour workflow all agree on what is original.
+      .map((item) => ({ ...item, routes: normalizeRouteTypes(item.routes ?? []) }));
     const lastActive = loadActiveId();
     let initial = stored;
     let preferred = lastActive;
     // The original site opens on a worked example, so a first visit gets the
-    // "彌敦道工程 · 改道方案" sheet (routes + annotations) instead of an empty one.
+    // "示例：昭信路改道" sheet (routes + note + marker) instead of an empty one.
     // The stored flag means we only ever seed once: if the user deletes the
-    // example it stays deleted.
+    // example it stays deleted. An install that only still holds the previous
+    // example ends up with `initial` empty and lands on the new one below.
     if (!loadSeeded()) {
       if (!stored.some((item) => !isBlankDoc(item))) {
         initial = [sampleDoc(), ...stored.filter((item) => item.id !== SAMPLE_DOC_ID)];
@@ -143,7 +179,9 @@ export function useWorkspace() {
   const deleteItem = useCallback(
     (id) => {
       patchDoc((d) => ({
-        routes: d.routes.filter((route) => route.id !== id),
+        // Deleting the original promotes the next route so a sheet that still
+        // has routes never ends up without one.
+        routes: normalizeRouteTypes(d.routes.filter((route) => route.id !== id)),
         annotations: d.annotations.filter((note) => note.id !== id),
         shapes: (d.shapes ?? []).filter((shape) => shape.id !== id),
       }));
@@ -153,21 +191,208 @@ export function useWorkspace() {
         setDraftId(null);
         setMode("idle");
       }
+      if (diversionTarget === id) setDiversionTarget(null);
     },
-    [patchDoc, draftId],
+    [patchDoc, draftId, diversionTarget],
   );
 
+  /** Starts a blank route of the given kind and hands the map over to the user. */
+  const createRoute = useCallback(
+    (type) => {
+      const routes = docRef.current?.routes ?? [];
+      const route = makeRoute(routes.length, [], type);
+      backupRef.current = null;
+      setShapeKindId(null);
+      setShapePoints([]);
+      patchDoc((d) => ({ routes: [...d.routes, route] }));
+      setDraftId(route.id);
+      setSelectedId(route.id);
+      setMode("draw");
+      return route;
+    },
+    [patchDoc],
+  );
+
+  /**
+   * "New route": the first route of an empty sheet becomes the 原定路線 straight
+   * away; once an original exists the user chooses manual or automatic.
+   */
   const addRoute = useCallback(() => {
-    if (!doc || routing) return;
-    const route = makeRoute(doc.routes.length);
+    if (routing) return;
+    const routes = docRef.current?.routes ?? [];
+    if (!routes.length) {
+      createRoute(ROUTE_ORIGINAL);
+      return;
+    }
+    setNewRoutePrompt(true);
+  }, [createRoute, routing]);
+
+  const dismissNewRoute = useCallback(() => setNewRoutePrompt(false), []);
+
+  const startManualRoute = useCallback(() => {
+    setNewRoutePrompt(false);
+    createRoute(ROUTE_DETOUR);
+  }, [createRoute]);
+
+  /** Automatic: the user taps a worksite on the original route, we route around it. */
+  const startAutoRoute = useCallback(() => {
+    setNewRoutePrompt(false);
+    const original = originalRouteOf(docRef.current);
+    if (!original) {
+      toast.error(tGlobal("請先建立原定路線"));
+      return;
+    }
     backupRef.current = null;
     setShapeKindId(null);
     setShapePoints([]);
-    patchDoc((d) => ({ routes: [...d.routes, route] }));
-    setDraftId(route.id);
-    setSelectedId(route.id);
-    setMode("draw");
-  }, [doc, patchDoc, routing]);
+    setDraftId(null);
+    setPendingWorks(null);
+    setDiversionTarget(null);
+    setSelectedId(original.id);
+    setMode("diversion");
+    toast.info(tGlobal("請在原定路線上點選工程位置"));
+  }, []);
+
+  /** Re-picks the worksite of an existing diversion, keeping the same route row. */
+  const replanDetour = useCallback((id) => {
+    const route = docRef.current?.routes.find((item) => item.id === id);
+    if (!route) return;
+    setNewRoutePrompt(false);
+    setDraftId(null);
+    setPendingWorks(null);
+    setDiversionTarget(id);
+    setSelectedId(id);
+    setMode("diversion");
+    toast.info(tGlobal("請在原定路線上點選工程位置"));
+  }, []);
+
+  /** Drops the worksite marker (the diversion geometry itself is kept). */
+  const clearWorksPoint = useCallback(
+    (id) => {
+      updateRoute(id, { works: null });
+      if (diversionTarget === id) setDiversionTarget(null);
+    },
+    [diversionTarget, updateRoute],
+  );
+
+  const cancelDiversion = useCallback(() => {
+    setPendingWorks(null);
+    setDiversionTarget(null);
+    setMode("idle");
+  }, []);
+
+  /**
+   * Automatic diversion: snap the tap onto the original route, ask the routing
+   * service for a bypass around it and only then create / refresh the route.
+   * A failure always surfaces a message — never a silent empty route.
+   */
+  const pickWorksPoint = useCallback(
+    async (point, map) => {
+      const current = docRef.current;
+      const original = originalRouteOf(current);
+      if (!original) {
+        toast.error(tGlobal("請先建立原定路線"));
+        setMode("idle");
+        return;
+      }
+      const geometry = (original.points?.length > 1 ? original.points : routeWaypoints(original)).filter(
+        (item) => Array.isArray(item) && Number.isFinite(item[0]) && Number.isFinite(item[1]),
+      );
+      // Hit testing happens in screen space (~15 px around the drawn line), so a
+      // tap lands whether it is on the stroke, just beside it, or in a gap between
+      // two vertices. The geographic snap is only a fallback without a map.
+      let snapped = null;
+      if (map?.latLngToContainerPoint) {
+        snapped = snapToLineOnScreen(map, point, geometry, WORKS_TAP_PX);
+        if (!snapped) {
+          toast.error(tGlobal("請在原定路線上點選工程位置"));
+          return;
+        }
+      } else {
+        snapped = snapToLine(point, geometry);
+        if (!snapped || snapped.offset > WORKS_SNAP_M) {
+          toast.error(tGlobal("請在原定路線上點選工程位置"));
+          return;
+        }
+      }
+
+      setPendingWorks(snapped.point);
+      setRouting(true);
+      try {
+        const result = await planDetour({
+          stops: routeWaypoints(original),
+          geometry,
+          works: snapped.point,
+        });
+        const first = result.points[0];
+        const last = result.points[result.points.length - 1];
+        // Diagnostics of the accepted candidate (offset tier / mileage / clearances).
+        const detour = {
+          offsetMeters: result.offsetMeters,
+          side: result.side,
+          spanMeters: result.spanMeters,
+          requests: result.requests,
+          clearance: result.clearance,
+          deviation: result.deviation,
+          startGap: result.startGap,
+          endGap: result.endGap,
+        };
+        const targetId = diversionTarget;
+        if (targetId) {
+          updateRoute(targetId, {
+            points: result.points,
+            waypoints: [first, last],
+            distance: result.distance,
+            duration: result.duration,
+            works: result.works,
+            detour,
+          });
+          setSelectedId(targetId);
+        } else {
+          const routes = docRef.current?.routes ?? [];
+          const route = {
+            ...makeRoute(routes.length, [], ROUTE_DETOUR),
+            points: result.points,
+            waypoints: [first, last],
+            distance: result.distance,
+            duration: result.duration,
+            works: result.works,
+            detour,
+          };
+          patchDoc((d) => ({ routes: [...d.routes, route] }));
+          setSelectedId(route.id);
+        }
+        setPendingWorks(null);
+        setDiversionTarget(null);
+        setMode("idle");
+        toast.success(tGlobal("已產生替代路線"));
+      } catch (error) {
+        setPendingWorks(null);
+        // The tap was fine but no road detour exists: keep the worksite on a route
+        // row so the marker stays on the map (and is saved), and tell the user to
+        // draw the diversion by hand — it can still be re-picked or cleared.
+        if (error?.code !== "TAP") {
+          const site = error.works ?? snapped.point;
+          const targetId = diversionTarget;
+          if (targetId) {
+            updateRoute(targetId, { works: site });
+            setSelectedId(targetId);
+          } else {
+            const routes = docRef.current?.routes ?? [];
+            const route = { ...makeRoute(routes.length, [], ROUTE_DETOUR), works: site };
+            patchDoc((d) => ({ routes: [...d.routes, route] }));
+            setSelectedId(route.id);
+          }
+          setDiversionTarget(null);
+          setMode("idle");
+        }
+        toast.error(detourFailureMessage(error));
+      } finally {
+        setRouting(false);
+      }
+    },
+    [diversionTarget, patchDoc, updateRoute],
+  );
 
   /** Asks OSRM for the driving geometry through every stop, keeping the newest request. */
   const planStops = useCallback(
@@ -440,9 +665,10 @@ export function useWorkspace() {
 
   const stopTool = useCallback(() => {
     if (mode === "shape") cancelShape();
+    else if (mode === "diversion") cancelDiversion();
     else if (draftId) cancelDraft();
     else setMode("idle");
-  }, [mode, draftId, cancelDraft, cancelShape]);
+  }, [mode, draftId, cancelDraft, cancelShape, cancelDiversion]);
 
   const replanRoute = useCallback(
     (id) => {
@@ -513,7 +739,7 @@ export function useWorkspace() {
       const parsed = parseGeoFile(text, file.name);
       const next = {
         ...emptyDoc(parsed.name),
-        routes: parsed.routes,
+        routes: normalizeRouteTypes(parsed.routes ?? []),
         annotations: parsed.annotations,
         shapes: parsed.shapes ?? [],
         view: parsed.view,
@@ -586,12 +812,13 @@ export function useWorkspace() {
     async (file) => {
       const text = await file.text();
       const { doc: next } = parseSnapshot(text);
-      commitDocs((prev) => [next, ...(prev ?? [])]);
-      setActiveId(next.id);
+      const normalized = { ...next, routes: normalizeRouteTypes(next.routes ?? []) };
+      commitDocs((prev) => [normalized, ...(prev ?? [])]);
+      setActiveId(normalized.id);
       setMode("idle");
       setDraftId(null);
       setSelectedId(null);
-      return next;
+      return normalized;
     },
     [commitDocs],
   );
@@ -632,11 +859,21 @@ export function useWorkspace() {
     routing,
     shapeKind: shapeKindId,
     shapePoints,
+    newRoutePrompt,
+    pendingWorks,
+    diversionTarget,
     totalKm,
     canUndo,
     canRedo,
     setSelectedId,
     addRoute,
+    dismissNewRoute,
+    startManualRoute,
+    startAutoRoute,
+    pickWorksPoint,
+    replanDetour,
+    clearWorksPoint,
+    cancelDiversion,
     addWaypoint,
     pickPoint: addWaypoint,
     finishRoute,

@@ -6,6 +6,7 @@ import { useMediaQuery } from "@/lib/useMediaQuery";
 import DocPanel from "@/components/panels/DocPanel";
 import LayerPanel from "@/components/panels/LayerPanel";
 import ToolDock from "@/components/panels/ToolDock";
+import NewRouteChoice from "@/components/panels/NewRouteChoice";
 import MapFallback from "@/components/workspace/MapFallback";
 import BrandMark from "@/components/workspace/BrandMark";
 import LangToggle from "@/components/workspace/LangToggle";
@@ -32,7 +33,7 @@ export default function Workspace() {
   const ws = useWorkspace();
   const isDesktop = useMediaQuery("(min-width: 1100px)");
   const [mobilePanel, setMobilePanel] = useState(null);
-  // Leaflet instance for the "download current view" exporters.
+  // Leaflet instance, kept for on-screen hit tests (e.g. worksite picking).
   const mapRef = useRef(null);
   const { mode, draftId, doc, addWaypoint, addShapePoint, addAnnotationAt, setSelectedId, stopTool, finishRoute } =
     ws;
@@ -82,6 +83,10 @@ export default function Workspace() {
     } else if (mode === "annotate") {
       addAnnotationAt([lat, lng]);
       if (!isDesktop) setMobilePanel("layers");
+    } else if (mode === "diversion") {
+      // The tap names the worksite the diversion has to avoid; the map instance
+      // lets the hit test run in screen pixels against the drawn route.
+      if (!ws.routing) ws.pickWorksPoint([lat, lng], mapRef.current);
     } else {
       setSelectedId(null);
     }
@@ -108,6 +113,7 @@ export default function Workspace() {
             routing={ws.routing}
             shapeKind={ws.shapeKind}
             shapePoints={ws.shapePoints}
+            pendingWorks={ws.pendingWorks}
             selectedId={ws.selectedId}
             onMapClick={handleMapClick}
             onMapDoubleClick={handleMapDoubleClick}
@@ -172,7 +178,6 @@ export default function Workspace() {
       >
         <DocPanel
           ws={ws}
-          mapRef={mapRef}
           onClose={isDesktop ? undefined : () => setMobilePanel(null)}
         />
       </aside>
@@ -189,6 +194,13 @@ export default function Workspace() {
       >
         <LayerPanel ws={ws} onClose={isDesktop ? undefined : () => setMobilePanel(null)} />
       </aside>
+
+      <NewRouteChoice
+        open={ws.newRoutePrompt}
+        onManual={ws.startManualRoute}
+        onAuto={ws.startAutoRoute}
+        onClose={ws.dismissNewRoute}
+      />
 
       <ToolDock
         mode={mode}

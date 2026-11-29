@@ -1,4 +1,4 @@
-import {
+﻿import {
   HK_CENTER,
   PALETTE,
   makeAnnotation,
@@ -95,7 +95,8 @@ function circleRing(center, radiusM, steps = 48) {
 
 function shapeGeometry(shape) {
   const points = shape.points || [];
-  if (shape.kind === "circle" || shape.kind === "point") {
+  // The cross is a single-spot marker, so it exports as a Point like the dot.
+  if (shape.kind === "circle" || shape.kind === "point" || shape.kind === "cross") {
     return { type: "Point", coordinates: toLngLat(points[0]) };
   }
   if (shape.kind === "rect") return { type: "Polygon", coordinates: [shapeRing(shape)] };
@@ -147,7 +148,7 @@ function shapeFromGeoJSON(props, geometry, index) {
   }
 
   if (!points.length) return null;
-  if (kind === "point") points = [points[0]];
+  if (kind === "point" || kind === "cross") points = [points[0]];
   if (kind === "circle" && points.length === 1) {
     points = [points[0], eastOf(points[0], Number(props.radiusM) || 80)];
   }
@@ -291,7 +292,7 @@ export function docToKML(doc) {
         geometryMarkup = `<Polygon><outerBoundaryIs><LinearRing><coordinates>${shapeRing(shape)
           .map(([lng, lat]) => `${lng.toFixed(6)},${lat.toFixed(6)},0`)
           .join(" ")}</coordinates></LinearRing></outerBoundaryIs></Polygon>`;
-      } else if (shape.kind === "point") {
+      } else if (shape.kind === "point" || shape.kind === "cross") {
         geometryMarkup = `<Point><coordinates>${shape.points[0][1].toFixed(6)},${shape.points[0][0].toFixed(6)},0</coordinates></Point>`;
       } else {
         geometryMarkup = `<LineString><tessellate>1</tessellate><coordinates>${shape.points
@@ -406,7 +407,7 @@ function parseKML(text, fallbackName) {
         }
       } else if (kind === "rect") {
         points = ringCorners(parseKmlCoords(polyCoords?.textContent)) || [];
-      } else if (kind === "point") {
+      } else if (kind === "point" || kind === "cross") {
         const [point] = pointCoords ? parseKmlCoords(pointCoords.textContent) : [];
         if (point) points = [point];
       } else {
@@ -457,7 +458,7 @@ function parseKML(text, fallbackName) {
           ...makeAnnotation(point),
           text: ext["wayline.text"] || name || tGlobal("文字註解"),
           color: kmlToHex(iconColor || lineColor || "ff000000"),
-          fontSize: clampNum(ext["wayline.fontSize"], 8, 72, 14),
+          fontSize: clampNum(ext["wayline.fontSize"], 2, 72, 14),
           rotation: clampNum(ext["wayline.rotation"], -180, 180, 0),
           autoScale: ext["wayline.autoScale"] !== "false",
         });
@@ -542,7 +543,7 @@ function parseGeoJSON(text, fallbackName) {
         ...makeAnnotation([lat, lng]),
         text: props.text || props.name || props.label || tGlobal("文字註解"),
         color: props.color || props.stroke || "#12140F",
-        fontSize: clampNum(props.fontSize ?? props.size, 8, 72, 14),
+        fontSize: clampNum(props.fontSize ?? props.size, 2, 72, 14),
         rotation: clampNum(props.rotation, -180, 180, 0),
         autoScale: props.autoScale !== false,
       });

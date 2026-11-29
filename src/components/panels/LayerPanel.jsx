@@ -70,6 +70,7 @@ export default function LayerPanel({ ws, onClose }) {
                   key={route.id}
                   route={route}
                   ws={ws}
+                  index={index}
                   first={index === 0}
                   last={index === doc.routes.length - 1}
                 />

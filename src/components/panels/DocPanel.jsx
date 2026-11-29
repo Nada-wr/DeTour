@@ -1,9 +1,8 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { toast } from "sonner";
-import { Download, FileJson, Image as ImageIcon, Plus, Trash2, Upload, X } from "lucide-react";
+import { Download, FileJson, Plus, Trash2, Upload, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { lineLengthKm } from "@/lib/mapModel";
-import { downloadMapPdf, downloadMapPng } from "@/lib/mapExport";
 import BrandMark from "@/components/workspace/BrandMark";
 import LangToggle from "@/components/workspace/LangToggle";
 import { useLang } from "@/lib/i18n";
@@ -53,11 +52,10 @@ function DocRow({ item, active, onSelect, onDelete }) {
   );
 }
 
-export default function DocPanel({ ws, onClose, mapRef }) {
-  const { t, lang } = useLang();
+export default function DocPanel({ ws, onClose }) {
+  const { t } = useLang();
   const fileRef = useRef(null);
   const snapshotRef = useRef(null);
-  const [mapBusy, setMapBusy] = useState(null);
   const { doc, docs, activeId, totalKm } = ws;
 
   const handleFile = async (event) => {
@@ -79,28 +77,6 @@ export default function DocPanel({ ws, onClose, mapRef }) {
     }
     ws.exportDoc(format);
     toast.success(t("已匯出 {format} 檔案", { format: format === "kml" ? "KML" : "GeoJSON" }));
-  };
-
-  const handleMapDownload = async (format) => {
-    const map = mapRef?.current;
-    if (!map) {
-      toast.error(t("地圖尚未載入完成"));
-      return;
-    }
-    setMapBusy(format);
-    try {
-      if (format === "png") {
-        await downloadMapPng({ map, doc, lang });
-        toast.success(t("已下載目前地圖範圍 PNG"));
-      } else {
-        await downloadMapPdf({ map, doc, lang });
-        toast.success(t("已下載目前地圖範圍 PDF"));
-      }
-    } catch (error) {
-      toast.error(t("下載失敗，請稍後再試"));
-    } finally {
-      setMapBusy(null);
-    }
   };
 
   const handleSnapshotFile = async (event) => {
@@ -210,24 +186,6 @@ export default function DocPanel({ ws, onClose, mapRef }) {
           >
             <Download className="h-3.5 w-3.5" />
             KML
-          </button>
-          <button
-            type="button"
-            onClick={() => handleMapDownload("png")}
-            disabled={mapBusy !== null}
-            className="col-span-2 flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#2F6B4F]/[0.08] text-[11.5px] font-medium text-[#2F6B4F] transition hover:bg-[#2F6B4F]/[0.14] disabled:opacity-50"
-          >
-            <ImageIcon className="h-3.5 w-3.5" />
-            {mapBusy === "png" ? t("正在產生…") : t("下載地圖範圍 PNG")}
-          </button>
-          <button
-            type="button"
-            onClick={() => handleMapDownload("pdf")}
-            disabled={mapBusy !== null}
-            className="col-span-2 flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#2F6B4F]/[0.08] text-[11.5px] font-medium text-[#2F6B4F] transition hover:bg-[#2F6B4F]/[0.14] disabled:opacity-50"
-          >
-            <Download className="h-3.5 w-3.5" />
-            {mapBusy === "pdf" ? t("正在產生…") : t("下載地圖範圍 PDF")}
           </button>
           <button
             type="button"
