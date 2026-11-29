@@ -64,7 +64,7 @@ export default function ToolDock({
     : "";
 
   return (
-    <div className="wl-export-hide fixed bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-[#1A1F1A]/10 bg-white/95 p-1.5 shadow-[0_20px_45px_-20px_rgba(26,31,26,0.45)] backdrop-blur-xl min-[1100px]:left-[340px] min-[1100px]:translate-x-0">
+    <div className="wl-export-hide wl-dock fixed bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-[#1A1F1A]/10 bg-white/95 p-1.5 shadow-[0_20px_45px_-20px_rgba(26,31,26,0.45)] backdrop-blur-xl min-[1100px]:left-[340px] min-[1100px]:translate-x-0">
       {mode === "draw" ? (
         <>
           {routing ? (
