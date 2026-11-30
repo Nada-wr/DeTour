@@ -3,7 +3,6 @@ import { AttributionControl, Marker, MapContainer, TileLayer, useMap } from "rea
 import "leaflet/dist/leaflet.css";
 import {
   HK_CENTER,
-  ROUTE_ORIGINAL,
   routeLabelPoint,
   routeTypeLabel,
   routeTypeOf,
@@ -393,7 +392,6 @@ export default function MapCanvas({
                     onMove={onMoveRouteLabel}
                     onSelect={onSelect}
                     typeLabel={routeTypeLabel(type, lang)}
-                    original={type === ROUTE_ORIGINAL}
                     interactive={mode === "idle"}
                   />
                 )}
