@@ -369,3 +369,25 @@ svg path.wl-grip {
     animation: wl-fade-in 120ms linear both !important;
   }
 }
+
+/* ---------- narrow panel cards (<=1023.98px) ---------- */
+/* On phones and portrait tablets the layer-panel cards are only ~320 px wide.
+   The name/label control is pulled out of the wrap flow onto its own full-width
+   row (order:-1) so long route names and note text stay readable, while the
+   40 px colour swatch keeps a real touch target. Desktop keeps the single-row
+   compact header because these rules are scoped to the narrow breakpoint. */
+@media (max-width: 1023.98px) {
+  .wl-card-main {
+    order: -1;
+    flex-basis: 100%;
+    width: 100%;
+  }
+  .wl-card-note-text {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

@@ -20,7 +20,7 @@ export default function ShapeCard({ shape, ws, first, last }) {
           : "border-ink/10 bg-white hover:bg-ink/[0.02]",
       )}
     >
-      <div className="flex flex-wrap items-center gap-2 py-2 pl-1.5 pr-1.5">
+      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 px-2 py-1.5">
         <OrderBtns
           upTitle={t("上移一層")}
           downTitle={t("下移一層")}
@@ -32,18 +32,22 @@ export default function ShapeCard({ shape, ws, first, last }) {
         <button
           type="button"
           onClick={() => ws.setSelectedId(shape.id)}
-          className="h-[18px] w-[18px] shrink-0 rounded-control ring-1 ring-ink/10"
-          style={{ background: shape.color }}
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-control min-[1024px]:h-[18px] min-[1024px]:w-[18px]"
           aria-label={t("選取圖形")}
-        />
+        >
+          <span
+            className="h-[18px] w-[18px] rounded-control ring-1 ring-ink/10 min-[1024px]:h-full min-[1024px]:w-full"
+            style={{ background: shape.color }}
+          />
+        </button>
         <input
           value={label.text}
           onChange={(event) => setLabel({ text: event.target.value })}
           onFocus={() => ws.setSelectedId(shape.id)}
           placeholder={t("{name}標籤", { name: t(kind.label) })}
-          className="min-w-0 flex-1 truncate bg-transparent text-title font-semibold text-ink outline-none placeholder:text-ink/65"
+          className="wl-card-main min-w-0 flex-1 basis-[12rem] truncate bg-transparent text-title font-semibold text-ink outline-none placeholder:text-ink/65 min-[1024px]:basis-0"
         />
-        <span className="flex shrink-0 items-center gap-1 min-[1024px]:contents">
+        <span className="ml-auto flex shrink-0 items-center gap-0.5 min-[1024px]:contents">
           <IconBtn
             title={shape.visible ? t("隱藏圖形") : t("顯示圖形")}
             active={shape.visible}
@@ -64,7 +68,7 @@ export default function ShapeCard({ shape, ws, first, last }) {
         </span>
       </div>
 
-      <div className="px-3 pb-2">
+      <div className="px-2 pb-1.5">
         <span className="font-mono text-body text-ink/75">{t(kind.label)}</span>
       </div>
 

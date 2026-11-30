@@ -4,7 +4,7 @@ import { useLang } from "@/lib/i18n";
 export default function AnnotationStyle({ note, onUpdate }) {
   const { t } = useLang();
   return (
-    <div className="space-y-3.5 border-t border-ink/10 px-3 pb-3.5 pt-3">
+    <div className="space-y-3 border-t border-ink/10 px-2 pb-3 pt-2.5">
       <textarea
         autoFocus
         value={note.text}

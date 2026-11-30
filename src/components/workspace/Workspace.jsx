@@ -137,13 +137,13 @@ export default function Workspace() {
 
       {!isDesktop && (
         <div className="wl-topbar-safe wl-export-hide pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between p-3">
-          <div className="wl-rise pointer-events-auto flex items-center gap-2 rounded-control border border-ink/10 bg-white/95 px-3 py-2 shadow-sm backdrop-blur-xl">
-            <BrandMark className="h-4 w-4 text-brand" />
-            <span className="max-w-[104px] truncate font-display text-body tracking-wide text-ink">
+          <div className="wl-topbar-capsule wl-rise pointer-events-auto flex h-11 items-center gap-2 rounded-control border border-ink/10 bg-white/95 px-3 shadow-sm backdrop-blur-xl">
+            <BrandMark className="h-4 w-4 shrink-0 text-brand" />
+            <span className="shrink-0 whitespace-nowrap font-display text-body tracking-wide text-ink">
               {t("替代路線繪製工具")}
             </span>
-            <span className="h-3 w-px bg-ink/10 max-[430px]:hidden" />
-            <span className="max-w-[96px] truncate text-micro text-ink/75 max-[430px]:hidden">
+            <span className="h-3 w-px shrink-0 bg-ink/10 max-[430px]:hidden" />
+            <span className="min-w-0 max-w-[96px] truncate text-micro text-ink/75 max-[430px]:hidden">
               {doc.name || t("未命名地圖")}
             </span>
           </div>

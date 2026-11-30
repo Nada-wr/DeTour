@@ -6,8 +6,8 @@ import { useLang } from "@/lib/i18n";
 /** Up / down pair used to re-order layers; the top entry paints on top. */
 export function OrderBtns({ onUp, onDown, upTitle, downTitle, disableUp, disableDown }) {
   const base =
-    // 44 px touch target on touch layouts, the old 16x14 arrow on desktop.
-    "grid h-11 w-11 place-items-center rounded-control text-ink/75 transition hover:bg-ink/[0.08] hover:text-ink/75 disabled:pointer-events-none disabled:opacity-20 min-[1024px]:h-3.5 min-[1024px]:w-4";
+    // 40 px touch target on touch layouts (native minimum), 16x14 arrow on desktop.
+    "grid h-10 w-10 place-items-center rounded-control text-ink/75 transition hover:bg-ink/[0.08] hover:text-ink/75 disabled:pointer-events-none disabled:opacity-20 min-[1024px]:h-3.5 min-[1024px]:w-4";
   return (
     <span className="-my-1 flex shrink-0 flex-col">
       <button type="button" title={upTitle} onClick={onUp} disabled={disableUp} className={base}>
@@ -27,7 +27,7 @@ export function IconBtn({ children, onClick, title, active }) {
       title={title}
       onClick={onClick}
       className={cn(
-        "grid h-11 w-11 shrink-0 place-items-center rounded-card transition min-[1024px]:h-6 min-[1024px]:w-6",
+        "grid h-10 w-10 shrink-0 place-items-center rounded-card transition min-[1024px]:h-6 min-[1024px]:w-6",
         active
           ? "text-ink/75 hover:bg-ink/[0.07] hover:text-ink"
           : "text-ink/75 hover:bg-ink/[0.07] hover:text-ink/75",
@@ -84,7 +84,7 @@ export function Swatches({ value, onChange }) {
           title={color}
           onClick={() => onChange(color)}
           aria-label={color}
-          className="grid h-11 w-11 place-items-center rounded-control transition min-[1024px]:h-[20px] min-[1024px]:w-[20px]"
+          className="grid h-10 w-10 place-items-center rounded-control transition min-[1024px]:h-[20px] min-[1024px]:w-[20px]"
         >
           <span
             className={cn(

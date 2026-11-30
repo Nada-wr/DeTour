@@ -4,7 +4,7 @@ import { useLang } from "@/lib/i18n";
 export default function RouteStyle({ route, onUpdate }) {
   const { t } = useLang();
   return (
-    <div className="space-y-3.5 border-t border-white/[0.06] px-3 pb-3.5 pt-3">
+    <div className="space-y-3 border-t border-white/[0.06] px-2 pb-3 pt-2.5">
       <Field label={t("顏色")}>
         <Swatches value={route.color} onChange={(color) => onUpdate({ color })} />
       </Field>
