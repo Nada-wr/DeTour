@@ -46,13 +46,29 @@ function MapBridge({ mapRef }) {
 }
 
 /**
- * Wheel zoom the way MapLibre does it: the wheel only moves a *target* zoom,
- * and the map eases towards it frame by frame (fractional zoom, no snapping),
- * so one notch of the wheel is a small continuous step instead of a hard jump
- * of a whole zoom level.
+ * Wheel zoom the way MapLibre does it: the wheel only nudges a *target* zoom by
+ * a fraction of a level and the map eases towards it, so one notch is a smooth
+ * ~0.25 level step instead of a hard jump of a whole level.
+ *
+ * The easing has to come from Leaflet's own zoom animation (animate: true)
+ * rather than from re-setting the view on every animation frame: every setView
+ * re-grids the tile layer, and each freshly created tile starts at opacity 0 and
+ * fades in, so a frame-by-frame setView blanks the basemap a couple of dozen
+ * times per notch — which is what made the zoom read as stutter. Leaflet's
+ * animation scales the tiles that are already loaded (CSS transform, no reload)
+ * and commits a single view when the gesture ends.
  */
-const WHEEL_PX_PER_ZOOM_LEVEL = 420;
-const WHEEL_EASE = 0.22;
+const WHEEL_PX_PER_ZOOM_LEVEL = 400;
+const WHEEL_MAX_STEP = 1;
+// Leaflet snaps instead of animating a jump larger than zoomAnimationThreshold,
+// so pending scrolling never builds up more than this.
+const WHEEL_MAX_PENDING = 2.5;
+// One animation covers at most this many levels; a fast spin chains animations
+// instead of whipping through everything in a single quarter second.
+const WHEEL_MAX_ANIMATED_STEP = 1.5;
+// Leaflet's zoom animation is 250ms; anything much longer means we missed its
+// transitionend event.
+const WHEEL_ANIMATION_TIMEOUT = 700;
 
 function SmoothWheelZoom() {
   const map = useMap();
@@ -63,21 +79,46 @@ function SmoothWheelZoom() {
     map.scrollWheelZoom.disable();
 
     let target = map.getZoom();
-    let current = target;
-    let frame = 0;
+    let committed = target;
     let anchor = null;
+    let animating = false;
+    let ownZoom = false;
+    let watchdog = 0;
 
-    const tick = () => {
-      const diff = target - current;
-      if (Math.abs(diff) < 0.002) {
-        current = target;
-        map.setZoomAround(anchor ?? map.getCenter(), current, { animate: false });
-        frame = 0;
+    const animateToTarget = () => {
+      const zoom = map.getZoom();
+      committed = zoom;
+      const delta = target - zoom;
+      if (Math.abs(delta) < 0.002) return;
+      const step = Math.max(
+        -WHEEL_MAX_ANIMATED_STEP,
+        Math.min(WHEEL_MAX_ANIMATED_STEP, delta),
+      );
+      animating = true;
+      ownZoom = true;
+      map.setZoomAround(anchor ?? map.getCenter(), zoom + step, { animate: true });
+      // Leaflet ends the animation on transitionend; if that event is lost (the
+      // tab was hidden mid-gesture) the wheel would ignore input forever.
+      clearTimeout(watchdog);
+      watchdog = setTimeout(() => {
+        animating = false;
+        ownZoom = false;
+      }, WHEEL_ANIMATION_TIMEOUT);
+    };
+
+    const onZoomEnd = () => {
+      clearTimeout(watchdog);
+      animating = false;
+      if (!ownZoom) {
+        // The zoom came from somewhere else (the +/− buttons, a double click, a
+        // pinch, a restored view): adopt it instead of dragging the map back.
+        target = map.getZoom();
+        committed = target;
         return;
       }
-      current += diff * WHEEL_EASE;
-      map.setZoomAround(anchor ?? map.getCenter(), current, { animate: false });
-      frame = requestAnimationFrame(tick);
+      ownZoom = false;
+      // The wheel may have queued more distance while this animation ran.
+      if (Math.abs(target - map.getZoom()) >= 0.002) animateToTarget();
     };
 
     const onWheel = (event) => {
@@ -88,19 +129,33 @@ function SmoothWheelZoom() {
         event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? container.clientHeight : 1;
       const delta = event.deltaY * unit;
       if (!delta) return;
+
       const point = map.mouseEventToLatLng(event);
       if (point) anchor = point;
-      const min = map.getMinZoom();
-      const max = map.getMaxZoom();
-      target = Math.min(max, Math.max(min, target - delta / WHEEL_PX_PER_ZOOM_LEVEL));
-      if (!frame) frame = requestAnimationFrame(tick);
+
+      if (!animating && map.getZoom() !== committed) {
+        committed = map.getZoom();
+        target = committed;
+      }
+      if (Math.abs(target - committed) > WHEEL_MAX_PENDING) target = committed;
+
+      // A single wheel tick never moves more than WHEEL_MAX_STEP levels, so even
+      // a page-granularity delta cannot swallow a whole level at once.
+      const step = Math.max(
+        -WHEEL_MAX_STEP,
+        Math.min(WHEEL_MAX_STEP, delta / WHEEL_PX_PER_ZOOM_LEVEL),
+      );
+      target = Math.min(map.getMaxZoom(), Math.max(map.getMinZoom(), target - step));
+
+      if (!animating) animateToTarget();
     };
 
+    map.on("zoomend", onZoomEnd);
     container.addEventListener("wheel", onWheel, { passive: false });
     return () => {
+      clearTimeout(watchdog);
       container.removeEventListener("wheel", onWheel);
-      if (frame) cancelAnimationFrame(frame);
-      if (!map.scrollWheelZoom.enabled()) map.scrollWheelZoom.enable();
+      map.off("zoomend", onZoomEnd);
     };
   }, [map]);
 
@@ -208,7 +263,10 @@ export default function MapCanvas({
 
   return (
     // zoomSnap={0} keeps Leaflet on fractional zoom levels so SmoothWheelZoom
-    // can ease through 0.x steps instead of snapping to whole levels.
+    // can step by fractions of a level instead of snapping to whole ones, and
+    // scrollWheelZoom stays off so Leaflet's own whole-level handler cannot
+    // stack on top of it. Both wheelPxPerZoomLevel and wheelDebounceTime are
+    // omitted because they only configure that disabled handler.
     <MapContainer
       center={doc.view?.center ?? HK_CENTER}
       zoom={doc.view?.zoom ?? 12}
@@ -216,8 +274,7 @@ export default function MapCanvas({
       maxZoom={20}
       zoomSnap={0}
       zoomDelta={1}
-      wheelPxPerZoomLevel={WHEEL_PX_PER_ZOOM_LEVEL}
-      wheelDebounceTime={16}
+      scrollWheelZoom={false}
       zoomControl={false}
       maxBounds={[
         [22.02, 113.6],
