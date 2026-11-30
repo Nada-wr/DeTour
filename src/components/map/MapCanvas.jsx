@@ -11,6 +11,7 @@ import {
 } from "@/lib/mapModel";
 import { worksIcon } from "@/lib/shapeIcons";
 import { buildRouteOffsets } from "@/lib/routeOffset";
+import { readWheelStep, subscribeWheelStep } from "@/lib/wheelZoom";
 import { useLang } from "@/lib/i18n";
 import {
   basemapById,
@@ -57,8 +58,13 @@ function MapBridge({ mapRef }) {
  * times per notch — which is what made the zoom read as stutter. Leaflet's
  * animation scales the tiles that are already loaded (CSS transform, no reload)
  * and commits a single view when the gesture ends.
+ *
+ * How far one notch travels is user-selectable (see lib/wheelZoom): a mouse
+ * reports ~100px per notch, so the distance in levels is delta / 100 px times
+ * the sensitivity in levels per notch. The 0.25 default reproduces the original
+ * fixed 400px-per-level feel.
  */
-const WHEEL_PX_PER_ZOOM_LEVEL = 400;
+const WHEEL_PX_PER_NOTCH = 100;
 const WHEEL_MAX_STEP = 1;
 // Leaflet snaps instead of animating a jump larger than zoomAnimationThreshold,
 // so pending scrolling never builds up more than this.
@@ -84,6 +90,14 @@ function SmoothWheelZoom() {
     let animating = false;
     let ownZoom = false;
     let watchdog = 0;
+    // Levels travelled per notch. Read from the shared store and kept in sync
+    // while the user drags the slider in the layer panel, so the very next
+    // wheel tick already uses the new sensitivity — no reload, and no effect
+    // teardown (which would throw away the pending target / running animation).
+    let stepPerNotch = readWheelStep();
+    const unsubscribe = subscribeWheelStep((next) => {
+      stepPerNotch = next;
+    });
 
     const animateToTarget = () => {
       const zoom = map.getZoom();
@@ -143,7 +157,7 @@ function SmoothWheelZoom() {
       // a page-granularity delta cannot swallow a whole level at once.
       const step = Math.max(
         -WHEEL_MAX_STEP,
-        Math.min(WHEEL_MAX_STEP, delta / WHEEL_PX_PER_ZOOM_LEVEL),
+        Math.min(WHEEL_MAX_STEP, (delta / WHEEL_PX_PER_NOTCH) * stepPerNotch),
       );
       target = Math.min(map.getMaxZoom(), Math.max(map.getMinZoom(), target - step));
 
@@ -154,6 +168,7 @@ function SmoothWheelZoom() {
     container.addEventListener("wheel", onWheel, { passive: false });
     return () => {
       clearTimeout(watchdog);
+      unsubscribe();
       container.removeEventListener("wheel", onWheel);
       map.off("zoomend", onZoomEnd);
     };

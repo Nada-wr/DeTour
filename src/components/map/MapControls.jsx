@@ -1,8 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { useMap } from "react-leaflet";
+import { DomEvent } from "leaflet";
 import { Check, Compass, Eye, EyeOff, Layers, Lock, Minus, Plus, Redo2, Undo2 } from "lucide-react";
 import { HK_CENTER } from "@/lib/mapModel";
 import { BASEMAPS, isBasemapUsable } from "@/lib/tiles";
+import {
+  WHEEL_STEP_INCREMENT,
+  WHEEL_STEP_MAX,
+  WHEEL_STEP_MIN,
+  readWheelStep,
+  subscribeWheelStep,
+  writeWheelStep,
+} from "@/lib/wheelZoom";
 import { useLang } from "@/lib/i18n";
 
 const btn =
@@ -13,6 +22,25 @@ function BasemapButton({ basemapId, onBasemapChange }) {
   const { t } = useLang();
   const [open, setOpen] = useState(false);
   const wrapRef = useRef(null);
+  // Wheel sensitivity lives outside React (see lib/wheelZoom) so the map's wheel
+  // handler can pick up a change mid-gesture; the slider mirrors that store.
+  const [wheelStep, setWheelStep] = useState(() => readWheelStep());
+  useEffect(() => subscribeWheelStep(setWheelStep), []);
+
+  // The panel is rendered inside the Leaflet map container, so without this a
+  // drag on the slider would also drag the map — Leaflet's drag handler sits on
+  // the container, i.e. above this panel in the bubble path. Leaflet's own
+  // controls use the very same helpers for exactly this reason.
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return undefined;
+    DomEvent.disableClickPropagation(el);
+    DomEvent.disableScrollPropagation(el);
+    return () => {
+      DomEvent.off(el, "mousedown touchstart dblclick contextmenu", DomEvent.stopPropagation);
+      DomEvent.off(el, "wheel", DomEvent.stopPropagation);
+    };
+  }, []);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -92,6 +120,37 @@ function BasemapButton({ basemapId, onBasemapChange }) {
               </button>
             );
           })}
+
+          {/* Wheel sensitivity sits at the foot of the list, behind a rule, so
+              the layer choices stay the first thing the eye lands on. */}
+          <div className="mx-1 mt-1 border-t border-[#1A1F1A]/10" />
+          <div className="px-2 pb-1 pt-2">
+            <div className="flex items-baseline justify-between gap-2">
+              <span
+                id="wl-wheel-step-label"
+                className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#1A1F1A]/40"
+              >
+                {t("滾輪縮放靈敏度")}
+              </span>
+              <span className="shrink-0 text-[11px] font-semibold tabular-nums text-[#1A1F1A]/70">
+                {t("每格 {value} 級", { value: wheelStep.toFixed(2) })}
+              </span>
+            </div>
+            <div className="py-2">
+              <input
+                type="range"
+                className="wl-range"
+                min={WHEEL_STEP_MIN}
+                max={WHEEL_STEP_MAX}
+                step={WHEEL_STEP_INCREMENT}
+                value={wheelStep}
+                onChange={(event) => setWheelStep(writeWheelStep(event.target.value))}
+                aria-labelledby="wl-wheel-step-label"
+                aria-valuetext={t("每格 {value} 級", { value: wheelStep.toFixed(2) })}
+                title={t("滾輪縮放靈敏度")}
+              />
+            </div>
+          </div>
         </div>
       )}
     </div>

@@ -177,6 +177,8 @@ const EN = {
 
   /* ---- basemap switcher ---- */
   "底圖圖層": "Base map",
+  "滾輪縮放靈敏度": "Wheel zoom sensitivity",
+  "每格 {value} 級": "{value} level per notch",
   "地政署矢量地形圖": "Lands Department vector base",
   "地政署影像地圖": "Lands Department imagery",
   "OpenStreetMap": "OpenStreetMap",
