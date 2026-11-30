@@ -228,22 +228,6 @@ export function snapToLineOnScreen(map, latlng, line = [], tolerancePx = WORKS_T
   };
 }
 
-/** Index range [from, to] of the polyline that falls inside the worksite circle. */
-export function blockedSpan(line = [], works, radius = WORKS_RADIUS_M) {
-  const pts = cleanLine(line);
-  if (!isLatLng(works) || pts.length < 2) return null;
-  let from = -1;
-  let to = -1;
-  for (let i = 0; i < pts.length; i += 1) {
-    if (distanceMeters(works, pts[i]) <= radius) {
-      if (from < 0) from = i;
-      to = i;
-    }
-  }
-  if (from < 0) return null;
-  return { from: Math.max(1, from), to: Math.min(pts.length - 1, to) };
-}
-
 /** Moves `point` `meters` away along the given bearing (degrees from north). */
 export function offsetPoint(point, bearing, meters) {
   const distance = meters / 6371000;

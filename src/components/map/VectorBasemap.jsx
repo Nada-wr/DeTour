@@ -40,10 +40,6 @@ export default function VectorBasemap({ styleUrl, minZoom = 10, maxZoom = 20 }) 
       style: styleUrl,
       interactive: false,
       attributionControl: false,
-      // html2canvas reads the DOM, not WebGL, so the canvas has to keep its
-      // drawing buffer around for the exporter to snapshot it.
-      preserveDrawingBuffer: true,
-      canvasContextAttributes: { preserveDrawingBuffer: true },
       minZoom: Math.max(0, minZoom - 2),
       maxZoom,
     });
