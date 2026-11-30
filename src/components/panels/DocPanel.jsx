@@ -13,27 +13,27 @@ function DocRow({ item, active, onSelect, onDelete }) {
   return (
     <div
       className={cn(
-        "group flex cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 transition-colors",
-        active ? "bg-[#2F6B4F]/[0.08]" : "hover:bg-[#1A1F1A]/[0.04]",
+        "group flex cursor-pointer items-center gap-2.5 rounded-card px-2.5 py-2 transition-colors",
+        active ? "bg-brand/[0.08]" : "hover:bg-ink/[0.04]",
       )}
       onClick={onSelect}
     >
       <span
         className={cn(
-          "h-2 w-2 shrink-0 rounded-full",
-          active ? "bg-[#2F6B4F]" : "bg-[#1A1F1A]/20",
+          "h-2 w-2 shrink-0 rounded-control",
+          active ? "bg-brand" : "bg-ink/20",
         )}
       />
       <div className="min-w-0 flex-1">
         <div
           className={cn(
-            "truncate text-[12.5px] leading-tight",
-            active ? "font-medium text-[#1A1F1A]" : "text-[#1A1F1A]/70",
+            "truncate text-body leading-tight",
+            active ? "font-medium text-ink" : "text-ink/75",
           )}
         >
           {item.name || t("未命名地圖")}
         </div>
-        <div className="mt-1 font-mono text-[10px] text-[#1A1F1A]/35">
+        <div className="mt-1 font-mono text-micro text-ink/75">
           {t("{n} 條路線", { n: item.routes.length })} · {km.toFixed(1)} km
         </div>
       </div>
@@ -43,7 +43,7 @@ function DocRow({ item, active, onSelect, onDelete }) {
           event.stopPropagation();
           onDelete();
         }}
-        className="shrink-0 text-[#1A1F1A]/20 opacity-0 transition hover:text-[#B23A48] group-hover:opacity-100"
+        className="grid h-11 w-11 shrink-0 place-items-center text-ink/75 transition hover:text-danger min-[1024px]:h-6 min-[1024px]:w-6 min-[1024px]:opacity-0 min-[1024px]:group-hover:opacity-100"
         aria-label={t("刪除地圖")}
       >
         <Trash2 className="h-3.5 w-3.5" />
@@ -57,7 +57,6 @@ export default function DocPanel({ ws, onClose }) {
   const fileRef = useRef(null);
   const snapshotRef = useRef(null);
   const { doc, docs, activeId, totalKm } = ws;
-
   const handleFile = async (event) => {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -95,23 +94,23 @@ export default function DocPanel({ ws, onClose }) {
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between px-5 pt-5">
         <div className="flex items-center gap-2.5">
-          <BrandMark className="h-7 w-7 text-[#2F6B4F]" />
+          <BrandMark className="h-7 w-7 text-brand" />
           <div>
-            <div className="font-display text-[18px] leading-none tracking-wide text-[#1A1F1A]">
+            <div className="font-display text-page leading-none tracking-wide text-ink">
               {t("替代路線繪製工具")}
             </div>
-            <div className="mt-1.5 text-[10px] leading-snug tracking-[0.04em] text-[#1A1F1A]/40">
+            <div className="mt-1.5 text-body leading-snug tracking-[0.04em] text-ink/75">
               {t("因應道路工程而改道的實用替代路線繪製小工具")}
             </div>
           </div>
         </div>
         <div className="flex items-center gap-1.5">
-          <LangToggle />
+          <LangToggle className="h-10 min-[1024px]:h-7" />
           {onClose ? (
             <button
               type="button"
               onClick={onClose}
-              className="grid h-7 w-7 place-items-center rounded-full border border-[#1A1F1A]/10 text-[#1A1F1A]/45 transition hover:bg-[#1A1F1A]/[0.05]"
+              className="grid h-11 w-11 place-items-center rounded-control border border-ink/10 text-ink/75 transition hover:bg-ink/[0.05] min-[1024px]:h-7 min-[1024px]:w-7"
               aria-label={t("關閉")}
             >
               <X className="h-3.5 w-3.5" />
@@ -121,28 +120,28 @@ export default function DocPanel({ ws, onClose }) {
       </div>
 
       <div className="px-5 pt-6">
-        <div className="text-[11px] text-[#1A1F1A]/55">{t("目前方案")}</div>
+        <div className="text-title font-semibold text-ink">{t("目前方案")}</div>
         <input
           value={doc.name}
           onChange={(event) => ws.renameDoc(event.target.value)}
           placeholder={t("未命名地圖")}
-          className="mt-1.5 w-full bg-transparent font-display text-[20px] leading-snug text-[#1A1F1A] outline-none placeholder:text-[#1A1F1A]/25"
+          className="mt-1.5 w-full bg-transparent font-display text-page leading-snug text-ink outline-none placeholder:text-ink/65"
         />
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10.5px] text-[#1A1F1A]/55">
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-micro text-ink/75">
           <span>{t("{n} 條路線", { n: doc.routes.length })}</span>
-          <span className="text-[#1A1F1A]/20">·</span>
+          <span className="text-ink/75">·</span>
           <span>{t("{n} 個註解", { n: doc.annotations.length })}</span>
-          <span className="text-[#1A1F1A]/20">·</span>
+          <span className="text-ink/75">·</span>
           <span>{totalKm.toFixed(1)} km</span>
         </div>
       </div>
 
       <div className="mt-6 flex items-center justify-between px-5">
-        <span className="text-[11px] text-[#1A1F1A]/55">{t("我的地圖")}</span>
+        <span className="text-title font-semibold text-ink">{t("我的地圖")}</span>
         <button
           type="button"
           onClick={ws.createDoc}
-          className="flex items-center gap-1 text-[11.5px] font-medium text-[#2F6B4F] transition hover:opacity-70"
+          className="flex min-h-11 items-center gap-1 text-body font-medium text-brand transition hover:opacity-70 min-[1024px]:min-h-0"
         >
           <Plus className="h-3.5 w-3.5" />
           {t("新增")}
@@ -161,12 +160,12 @@ export default function DocPanel({ ws, onClose }) {
         ))}
       </div>
 
-      <div className="border-t border-[#1A1F1A]/10 px-4 pb-4 pt-3.5">
+      <div className="border-t border-ink/10 px-4 pb-4 pt-3.5">
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            className="col-span-2 flex h-9 items-center justify-center gap-1.5 rounded-xl border border-[#1A1F1A]/15 text-[12px] text-[#1A1F1A]/70 transition hover:bg-[#1A1F1A]/[0.04]"
+            className="col-span-2 flex h-11 items-center justify-center gap-1.5 rounded-card border border-ink/15 text-body text-ink/75 transition hover:bg-ink/[0.04] min-[1024px]:h-9"
           >
             <Upload className="h-3.5 w-3.5" />
             {t("匯入 KML / GeoJSON")}
@@ -174,7 +173,7 @@ export default function DocPanel({ ws, onClose }) {
           <button
             type="button"
             onClick={() => handleExport("geojson")}
-            className="flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#1A1F1A]/[0.05] text-[11.5px] text-[#1A1F1A]/70 transition hover:bg-[#1A1F1A]/[0.09] hover:text-[#1A1F1A]"
+            className="flex h-11 items-center justify-center gap-1.5 rounded-card bg-ink/[0.05] text-body text-ink/75 transition hover:bg-ink/[0.09] hover:text-ink min-[1024px]:h-9"
           >
             <Download className="h-3.5 w-3.5" />
             GeoJSON
@@ -182,7 +181,7 @@ export default function DocPanel({ ws, onClose }) {
           <button
             type="button"
             onClick={() => handleExport("kml")}
-            className="flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#1A1F1A]/[0.05] text-[11.5px] text-[#1A1F1A]/70 transition hover:bg-[#1A1F1A]/[0.09] hover:text-[#1A1F1A]"
+            className="flex h-11 items-center justify-center gap-1.5 rounded-card bg-ink/[0.05] text-body text-ink/75 transition hover:bg-ink/[0.09] hover:text-ink min-[1024px]:h-9"
           >
             <Download className="h-3.5 w-3.5" />
             KML
@@ -190,7 +189,7 @@ export default function DocPanel({ ws, onClose }) {
           <button
             type="button"
             onClick={ws.exportSnapshot}
-            className="flex h-9 items-center justify-center gap-1.5 rounded-xl border border-[#1A1F1A]/15 text-[11px] text-[#1A1F1A]/70 transition hover:bg-[#1A1F1A]/[0.04]"
+            className="flex h-11 items-center justify-center gap-1.5 rounded-card border border-ink/15 text-body text-ink/75 transition hover:bg-ink/[0.04] min-[1024px]:h-9"
           >
             <FileJson className="h-3.5 w-3.5" />
             {t("匯出快照")}
@@ -198,7 +197,7 @@ export default function DocPanel({ ws, onClose }) {
           <button
             type="button"
             onClick={() => snapshotRef.current?.click()}
-            className="flex h-9 items-center justify-center gap-1.5 rounded-xl border border-[#1A1F1A]/15 text-[11px] text-[#1A1F1A]/70 transition hover:bg-[#1A1F1A]/[0.04]"
+            className="flex h-11 items-center justify-center gap-1.5 rounded-card border border-ink/15 text-body text-ink/75 transition hover:bg-ink/[0.04] min-[1024px]:h-9"
           >
             <Upload className="h-3.5 w-3.5" />
             {t("匯入快照")}
@@ -218,9 +217,6 @@ export default function DocPanel({ ws, onClose }) {
           className="hidden"
           onChange={handleFile}
         />
-        <p className="mt-3 text-[10px] leading-relaxed text-[#1A1F1A]/30">
-          {t("自動儲存於此裝置 · 底圖資料 © 地政總署 GeoInfo Map")}
-        </p>
       </div>
     </div>
   );

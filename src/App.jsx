@@ -10,13 +10,14 @@ export default function App() {
         position="top-center"
         toastOptions={{
           style: {
-            background: "#FCFBF7",
-            color: "#1A1F1A",
-            border: "1px solid rgba(26,31,26,0.12)",
-            borderRadius: "14px",
-            boxShadow: "0 18px 40px -22px rgba(26,31,26,0.45)",
+            background: "rgb(var(--surface-rgb))",
+            color: "rgb(var(--ink-rgb))",
+            border: "1px solid rgb(var(--ink-rgb) / 0.12)",
+            borderRadius: "var(--radius-card)",
+            boxShadow: "0 18px 40px -22px rgb(var(--ink-rgb) / 0.45)",
             fontFamily: "var(--font-body)",
-            fontSize: "12.5px",
+            fontSize: "13px",
+            lineHeight: "20px",
           },
         }}
       />

@@ -10,15 +10,15 @@ export default function LangToggle({ className }) {
       aria-label="繁體中文 / English"
       title="繁體中文 / English"
       className={cn(
-        "flex h-7 items-center gap-1 rounded-full border border-[#1A1F1A]/15 bg-white/60 px-2.5 text-[10px] font-medium tracking-[0.06em] transition hover:border-[#2F6B4F]/40",
+        "flex h-7 items-center gap-1 rounded-control border border-ink/15 bg-white/60 px-2.5 text-micro font-medium tracking-[0.06em] transition hover:border-brand/40",
         className,
       )}
     >
-      <span className={cn("transition", lang === "zh" ? "text-[#2F6B4F]" : "text-[#1A1F1A]/35")}>
+      <span className={cn("transition", lang === "zh" ? "text-brand" : "text-ink/75")}>
         繁
       </span>
-      <span className="text-[#1A1F1A]/20">/</span>
-      <span className={cn("transition", lang === "en" ? "text-[#2F6B4F]" : "text-[#1A1F1A]/35")}>
+      <span className="text-ink/75">/</span>
+      <span className={cn("transition", lang === "en" ? "text-brand" : "text-ink/75")}>
         EN
       </span>
     </button>

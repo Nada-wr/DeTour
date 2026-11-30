@@ -70,9 +70,11 @@ export default function ShapeMenu({ onPick }) {
     <div
       ref={ref}
       style={left === null ? { left: 0 } : { left: `${left}px` }}
-      className="absolute bottom-[54px] z-30 w-[252px] max-w-[calc(100vw-24px)] rounded-2xl border border-[#1A1F1A]/10 bg-white/[0.98] p-2 shadow-[0_22px_48px_-22px_rgba(26,31,26,0.5)] backdrop-blur-xl"
+      className="wl-menu-in absolute bottom-[54px] z-30 w-[252px] max-w-[calc(100vw-24px)] rounded-card border border-ink/10 bg-white/[0.98] p-2 shadow-[0_22px_48px_-22px_rgba(26,31,26,0.5)] backdrop-blur-xl"
     >
-      <div className="px-2 pb-1.5 pt-1 text-[10.5px] font-medium text-[#1A1F1A]/55">{t("選擇圖形")}</div>
+      <div className="px-2 pb-1.5 pt-1 text-micro font-semibold uppercase tracking-[0.14em] text-ink/75">
+        {t("選擇圖形")}
+      </div>
       <div className="grid grid-cols-3 gap-1">
         {SHAPE_KINDS.map((kind) => {
           const Icon = ICONS[kind.id] || Circle;
@@ -81,7 +83,7 @@ export default function ShapeMenu({ onPick }) {
               key={kind.id}
               type="button"
               onClick={() => onPick(kind.id)}
-              className="flex flex-col items-center gap-1 rounded-xl px-1 py-2 text-[11px] text-[#1A1F1A]/75 transition hover:bg-[#2F6B4F]/[0.08] hover:text-[#2F6B4F]"
+              className="flex flex-col items-center gap-1 rounded-card px-1 py-2 text-body text-ink/75 transition hover:bg-brand/[0.08] hover:text-brand"
             >
               <Icon className="h-4 w-4" />
               {t(kind.label)}

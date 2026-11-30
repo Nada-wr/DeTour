@@ -1,5 +1,6 @@
 import { CircleMarker, Polyline } from "react-leaflet";
 import ShapeGlyph from "./ShapeGlyph";
+import { MAP_ACCENT, MAP_ACCENT_CONTRAST } from "@/lib/theme";
 
 function DraftShape({ draft }) {
   const points = draft.points || [];
@@ -9,7 +10,7 @@ function DraftShape({ draft }) {
         <Polyline
           positions={points}
           interactive={false}
-          pathOptions={{ color: "#2F6B4F", weight: 2, opacity: 0.75, dashArray: "6 8" }}
+          pathOptions={{ color: MAP_ACCENT, weight: 2, opacity: 0.75, dashArray: "6 8" }}
         />
       )}
       {points.map((point, index) => (
@@ -18,7 +19,12 @@ function DraftShape({ draft }) {
           center={point}
           radius={5}
           interactive={false}
-          pathOptions={{ color: "#FFFFFF", weight: 2, fillColor: "#2F6B4F", fillOpacity: 1 }}
+          pathOptions={{
+            color: MAP_ACCENT_CONTRAST,
+            weight: 2,
+            fillColor: MAP_ACCENT,
+            fillOpacity: 1,
+          }}
         />
       ))}
     </>

@@ -14,10 +14,10 @@ function DockBtn({ icon, label, children, onClick, primary, disabled }) {
       aria-label={typeof label === "string" ? label : undefined}
       title={typeof label === "string" ? label : undefined}
       className={cn(
-        "wl-dock-btn flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] transition",
+        "wl-dock-btn flex h-9 items-center gap-1.5 rounded-control px-3.5 text-body transition",
         primary
-          ? "bg-[#2F6B4F] font-medium text-white hover:bg-[#285c43]"
-          : "text-[#1A1F1A]/65 hover:bg-[#1A1F1A]/[0.06] hover:text-[#1A1F1A]",
+          ? "bg-brand font-medium text-white hover:bg-brand-strong"
+          : "text-ink/75 hover:bg-ink/[0.06] hover:text-ink",
         disabled && "pointer-events-none opacity-35",
       )}
     >
@@ -64,15 +64,15 @@ export default function ToolDock({
     : "";
 
   return (
-    <div className="wl-export-hide wl-dock fixed bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-[#1A1F1A]/10 bg-white/95 p-1.5 shadow-[0_20px_45px_-20px_rgba(26,31,26,0.45)] backdrop-blur-xl min-[1100px]:left-[340px] min-[1100px]:translate-x-0">
+    <div className="wl-export-hide wl-dock fixed bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-0.5 rounded-control border border-ink/10 bg-white/95 p-1.5 shadow-[0_20px_45px_-20px_rgba(26,31,26,0.45)] backdrop-blur-xl min-[1024px]:left-[340px] min-[1024px]:translate-x-0">
       {mode === "draw" ? (
         <>
           {routing ? (
-            <Loader2 className="ml-2.5 h-3.5 w-3.5 animate-spin text-[#2F6B4F]" />
+            <Loader2 className="ml-2.5 h-3.5 w-3.5 animate-spin text-brand" />
           ) : (
-            <span className="ml-2.5 h-2 w-2 rounded-full bg-[#2F6B4F]" />
+            <span className="ml-2.5 h-2 w-2 rounded-control bg-brand" />
           )}
-          <span className="px-2.5 text-[11.5px] text-[#1A1F1A]/70">{routeHint}</span>
+          <span className="px-2.5 text-body text-ink/75">{routeHint}</span>
           <DockBtn
             primary
             onClick={onFinishRoute}
@@ -89,8 +89,8 @@ export default function ToolDock({
         </>
       ) : mode === "shape" ? (
         <>
-          <span className="ml-2.5 h-2 w-2 rounded-full bg-[#2F6B4F]" />
-          <span className="px-2.5 text-[11.5px] text-[#1A1F1A]/70">{shapeHint}</span>
+          <span className="ml-2.5 h-2 w-2 rounded-control bg-brand" />
+          <span className="px-2.5 text-body text-ink/75">{shapeHint}</span>
           {shapeKindId === "polyline" && (
             <DockBtn
               primary
@@ -109,11 +109,11 @@ export default function ToolDock({
       ) : mode === "diversion" ? (
         <>
           {routing ? (
-            <Loader2 className="ml-2.5 h-3.5 w-3.5 animate-spin text-[#C1552A]" />
+            <Loader2 className="ml-2.5 h-3.5 w-3.5 animate-spin text-warn" />
           ) : (
-            <span className="ml-2.5 h-2 w-2 rounded-full bg-[#C1552A]" />
+            <span className="ml-2.5 h-2 w-2 rounded-control bg-warn" />
           )}
-          <span className="px-2.5 text-[11.5px] text-[#1A1F1A]/70">
+          <span className="px-2.5 text-body text-ink/75">
             {routing ? t("正在規劃替代路線…") : t("在地圖上點選工程位置")}
           </span>
           <DockBtn
@@ -125,7 +125,7 @@ export default function ToolDock({
         </>
       ) : mode === "annotate" ? (
         <>
-          <span className="px-3 text-[12px] text-[#1A1F1A]/60">{t("點擊地圖放置文字")}</span>
+          <span className="px-3 text-body text-ink/75">{t("點擊地圖放置文字")}</span>
           <DockBtn
             onClick={onCancel}
             icon={<X className="h-3.5 w-3.5" />}
@@ -139,7 +139,7 @@ export default function ToolDock({
             icon={<RouteIcon className="h-4 w-4" />}
             label={t("新增路線")}
           />
-          <span className="h-4 w-px bg-[#1A1F1A]/10" />
+          <span className="h-4 w-px bg-ink/10" />
           <div className="relative">
             <DockBtn
               onClick={() => setMenuOpen((open) => !open)}
@@ -155,7 +155,7 @@ export default function ToolDock({
               />
             )}
           </div>
-          <span className="h-4 w-px bg-[#1A1F1A]/10" />
+          <span className="h-4 w-px bg-ink/10" />
           <DockBtn
             onClick={onAddAnnotation}
             icon={<Type className="h-4 w-4" />}

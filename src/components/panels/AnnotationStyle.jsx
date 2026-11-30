@@ -4,14 +4,14 @@ import { useLang } from "@/lib/i18n";
 export default function AnnotationStyle({ note, onUpdate }) {
   const { t } = useLang();
   return (
-    <div className="space-y-3.5 border-t border-[#1A1F1A]/10 px-3 pb-3.5 pt-3">
+    <div className="space-y-3.5 border-t border-ink/10 px-3 pb-3.5 pt-3">
       <textarea
         autoFocus
         value={note.text}
         onChange={(event) => onUpdate({ text: event.target.value })}
         rows={2}
         placeholder={t("輸入註解文字")}
-        className="w-full resize-none rounded-lg border border-[#1A1F1A]/15 bg-white px-2.5 py-2 text-[12.5px] leading-relaxed text-[#1A1F1A] outline-none transition placeholder:text-[#1A1F1A]/25 focus:border-[#2F6B4F]/50"
+        className="w-full resize-none rounded-card border border-ink/15 bg-white px-2.5 py-2 text-body leading-relaxed text-ink outline-none transition placeholder:text-ink/65 focus:border-brand/50"
       />
       <Field label={t("顏色")}>
         <Swatches value={note.color} onChange={(color) => onUpdate({ color })} />

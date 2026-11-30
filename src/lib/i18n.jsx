@@ -255,6 +255,13 @@ const EN = {
   "第 {n} 條": "No. {n}",
   "文字註解": "Text annotation",
   "匯入地圖": "Imported map",
+  "地圖操作": "Map actions",
+  "已儲存 · {time}": "Saved · {time}",
+  "已儲存 · {time} · 底圖資料 © 地政總署 GeoInfo Map":
+    "Saved · {time} · Basemap © Lands Department GeoInfo Map",
+  "已建立新地圖": "New map created",
+  "已刪除地圖": "Map deleted",
+  "已切換至「{name}」": "Switched to “{name}”",
 };
 
 /* ---------------------------------------------------------------

@@ -21,7 +21,7 @@ function MobileBtn({ children, label, onClick }) {
       type="button"
       onClick={onClick}
       aria-label={label}
-      className="grid h-9 w-9 place-items-center rounded-full border border-[#1A1F1A]/10 bg-white/95 text-[#1A1F1A]/70 shadow-sm backdrop-blur-xl transition hover:text-[#1A1F1A] active:scale-95"
+      className="grid h-11 w-11 place-items-center rounded-control border border-ink/10 bg-white/95 text-ink/75 shadow-sm backdrop-blur-xl transition hover:text-ink active:scale-95"
     >
       {children}
     </button>
@@ -31,7 +31,7 @@ function MobileBtn({ children, label, onClick }) {
 export default function Workspace() {
   const { t } = useLang();
   const ws = useWorkspace();
-  const isDesktop = useMediaQuery("(min-width: 1100px)");
+  const isDesktop = useMediaQuery("(min-width: 1024px)");
   const [mobilePanel, setMobilePanel] = useState(null);
   // Leaflet instance, kept for on-screen hit tests (e.g. worksite picking).
   const mapRef = useRef(null);
@@ -97,12 +97,12 @@ export default function Workspace() {
   };
 
   const panelShell = cn(
-    "flex flex-col border border-[#1A1F1A]/10 bg-[#FCFBF7]/[0.97]",
+    "flex flex-col border border-ink/10 bg-surface/[0.97]",
     "shadow-[0_26px_70px_-30px_rgba(26,31,26,0.45)] backdrop-blur-2xl transition-transform duration-300 ease-out",
   );
 
   return (
-    <div className="relative h-[100dvh] w-full overflow-hidden bg-[#E7E1D4] font-body">
+    <div className="relative h-[100dvh] w-full overflow-hidden bg-canvas font-body">
       <div className="absolute inset-0 z-0">
         <Suspense fallback={<MapFallback />}>
           <MapCanvas
@@ -136,19 +136,19 @@ export default function Workspace() {
       <div className="pointer-events-none absolute inset-0 z-10 shadow-[inset_0_0_140px_rgba(24,30,24,0.1)]" />
 
       {!isDesktop && (
-        <div className="wl-export-hide pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between p-3">
-          <div className="wl-rise pointer-events-auto flex items-center gap-2 rounded-full border border-[#1A1F1A]/10 bg-white/95 px-3 py-2 shadow-sm backdrop-blur-xl">
-            <BrandMark className="h-4 w-4 text-[#2F6B4F]" />
-            <span className="max-w-[104px] truncate font-display text-[12px] tracking-wide text-[#1A1F1A]">
+        <div className="wl-topbar-safe wl-export-hide pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between p-3">
+          <div className="wl-rise pointer-events-auto flex items-center gap-2 rounded-control border border-ink/10 bg-white/95 px-3 py-2 shadow-sm backdrop-blur-xl">
+            <BrandMark className="h-4 w-4 text-brand" />
+            <span className="max-w-[104px] truncate font-display text-body tracking-wide text-ink">
               {t("替代路線繪製工具")}
             </span>
-            <span className="h-3 w-px bg-[#1A1F1A]/10 max-[430px]:hidden" />
-            <span className="max-w-[96px] truncate text-[11px] text-[#1A1F1A]/50 max-[430px]:hidden">
+            <span className="h-3 w-px bg-ink/10 max-[430px]:hidden" />
+            <span className="max-w-[96px] truncate text-micro text-ink/75 max-[430px]:hidden">
               {doc.name || t("未命名地圖")}
             </span>
           </div>
           <div className="pointer-events-auto flex items-center gap-2">
-            <LangToggle className="h-9 border-[#1A1F1A]/10 bg-white/95 px-3 text-[11px] shadow-sm backdrop-blur-xl" />
+            <LangToggle className="h-11 border-ink/10 bg-white/95 px-3 text-micro shadow-sm backdrop-blur-xl" />
             <MobileBtn label={t("地圖文件")} onClick={() => setMobilePanel("docs")}>
               <FolderOpen className="h-4 w-4" />
             </MobileBtn>
@@ -161,7 +161,7 @@ export default function Workspace() {
 
       {!isDesktop && mobilePanel ? (
         <div
-          className="wl-export-hide fixed inset-0 z-30 bg-[#1A1F1A]/25 backdrop-blur-[2px]"
+          className="wl-export-hide fixed inset-0 z-30 bg-ink/25 backdrop-blur-[2px]"
           onClick={() => setMobilePanel(null)}
         />
       ) : null}
@@ -171,8 +171,8 @@ export default function Workspace() {
           panelShell,
           "wl-export-hide",
           isDesktop
-            ? "absolute bottom-4 left-4 top-4 z-40 w-[292px] rounded-[22px]"
-            : "fixed inset-y-0 left-0 z-40 w-[86%] max-w-[320px] rounded-r-[26px]",
+            ? "absolute bottom-4 left-4 top-4 z-40 w-[292px] rounded-panel"
+            : "wl-drawer-safe fixed inset-y-0 left-0 z-40 w-[88%] max-w-[360px] rounded-r-panel",
           !isDesktop && mobilePanel !== "docs" && "-translate-x-[105%]",
         )}
       >
@@ -187,8 +187,8 @@ export default function Workspace() {
           panelShell,
           "wl-export-hide",
           isDesktop
-            ? "absolute bottom-4 right-4 top-4 z-40 w-[352px] rounded-[22px]"
-            : "fixed inset-y-0 right-0 z-40 w-[90%] max-w-[360px] rounded-l-[26px]",
+            ? "absolute bottom-4 right-4 top-4 z-40 w-[352px] rounded-panel"
+            : "wl-drawer-safe fixed inset-y-0 right-0 z-40 w-[88%] max-w-[360px] rounded-l-panel",
           !isDesktop && mobilePanel !== "layers" && "translate-x-[105%]",
         )}
       >

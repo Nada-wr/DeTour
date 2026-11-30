@@ -29,13 +29,13 @@ export default function RouteCard({ route, ws, first, last, index = 0 }) {
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-2xl border transition-colors",
+        "overflow-hidden rounded-card border transition-colors",
         active
-          ? "border-[#2F6B4F]/30 bg-[#2F6B4F]/[0.055]"
-          : "border-[#1A1F1A]/10 bg-white hover:bg-[#1A1F1A]/[0.02]",
+          ? "border-brand/30 bg-brand/[0.055]"
+          : "border-ink/10 bg-white hover:bg-ink/[0.02]",
       )}
     >
-      <div className="flex items-center gap-2 py-2 pl-1.5 pr-1.5">
+      <div className="flex flex-wrap items-center gap-2 py-2 pl-1.5 pr-1.5">
         <OrderBtns
           upTitle={t("上移一層")}
           downTitle={t("下移一層")}
@@ -47,7 +47,7 @@ export default function RouteCard({ route, ws, first, last, index = 0 }) {
         <button
           type="button"
           onClick={() => ws.setSelectedId(route.id)}
-          className="h-[18px] w-[18px] shrink-0 rounded-full ring-1 ring-[#1A1F1A]/10"
+          className="h-[18px] w-[18px] shrink-0 rounded-control ring-1 ring-ink/10"
           style={{ background: route.color }}
           aria-label={t("選取路線")}
         />
@@ -56,42 +56,44 @@ export default function RouteCard({ route, ws, first, last, index = 0 }) {
           onChange={(event) => ws.updateRoute(route.id, { name: event.target.value })}
           onFocus={() => ws.setSelectedId(route.id)}
           placeholder={t("未命名路線")}
-          className="min-w-0 flex-1 truncate bg-transparent text-[13px] text-[#1A1F1A] outline-none placeholder:text-[#1A1F1A]/25"
+          className="min-w-0 flex-1 truncate bg-transparent text-title font-semibold text-ink outline-none placeholder:text-ink/65"
         />
         <span
           className={cn(
-            "shrink-0 rounded-md px-1.5 py-[1px] text-[10px] font-semibold leading-[1.6] text-white",
-            isOriginal ? "bg-[#2F6E4F]" : "bg-[#C1552A]",
+            "shrink-0 rounded-card px-1.5 py-[1px] text-micro font-semibold leading-[1.6] text-white",
+            isOriginal ? "bg-brand-strong" : "bg-warn",
           )}
         >
           {t(isOriginal ? "原定路線" : "替代路線")}
         </span>
-        <IconBtn
-          title={route.visible ? t("隱藏路線") : t("顯示路線")}
-          active={route.visible}
-          onClick={() => ws.updateRoute(route.id, { visible: !route.visible })}
-        >
-          {route.visible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-        </IconBtn>
-        <IconBtn
-          title={route.showLabel ? t("隱藏標籤") : t("顯示標籤")}
-          active={route.showLabel !== false}
-          onClick={() => ws.updateRoute(route.id, { showLabel: route.showLabel === false })}
-        >
-          <Tag className="h-3.5 w-3.5" />
-        </IconBtn>
-        <IconBtn title={t("刪除路線")} onClick={() => ws.deleteItem(route.id)}>
-          <Trash2 className="h-3.5 w-3.5" />
-        </IconBtn>
+        <span className="flex shrink-0 items-center gap-1 min-[1024px]:contents">
+          <IconBtn
+            title={route.visible ? t("隱藏路線") : t("顯示路線")}
+            active={route.visible}
+            onClick={() => ws.updateRoute(route.id, { visible: !route.visible })}
+          >
+            {route.visible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+          </IconBtn>
+          <IconBtn
+            title={route.showLabel ? t("隱藏標籤") : t("顯示標籤")}
+            active={route.showLabel !== false}
+            onClick={() => ws.updateRoute(route.id, { showLabel: route.showLabel === false })}
+          >
+            <Tag className="h-3.5 w-3.5" />
+          </IconBtn>
+          <IconBtn title={t("刪除路線")} onClick={() => ws.deleteItem(route.id)}>
+            <Trash2 className="h-3.5 w-3.5" />
+          </IconBtn>
+        </span>
       </div>
 
       <div className="flex items-center justify-between gap-2 px-3 pb-2">
-        <span className="truncate font-mono text-[10.5px] text-[#1A1F1A]/55">{meta}</span>
+        <span className="truncate font-mono text-micro text-ink/75">{meta}</span>
         {!picking && (
           <button
             type="button"
             onClick={() => ws.replanRoute(route.id)}
-            className="flex shrink-0 items-center gap-1 text-[10.5px] text-[#2F6B4F] transition hover:text-[#285c43]"
+            className="flex min-h-11 shrink-0 items-center gap-1 text-body text-brand transition hover:text-brand-strong min-[1024px]:min-h-0"
           >
             <Navigation className="h-3 w-3" />
             {t("重新選點")}
@@ -103,15 +105,15 @@ export default function RouteCard({ route, ws, first, last, index = 0 }) {
           marker can be re-picked or removed without redrawing the route. */}
       {!isOriginal && (
         <div className="flex items-center justify-between gap-2 px-3 pb-2">
-          <span className="flex min-w-0 items-center gap-1 truncate text-[10.5px] text-[#C1552A]">
+          <span className="flex min-w-0 items-center gap-1 truncate text-body text-warn">
             <Construction className="h-3 w-3 shrink-0" />
             <span className="truncate">{route.works ? t("工程位置") : t("尚未指定工程位置")}</span>
           </span>
-          <span className="flex shrink-0 items-center gap-2 text-[10.5px] text-[#2F6B4F]">
+          <span className="flex shrink-0 items-center gap-2 text-body text-brand">
             <button
               type="button"
               onClick={() => ws.replanDetour(route.id)}
-              className="transition hover:text-[#285c43]"
+              className="flex min-h-11 items-center transition hover:text-brand-strong min-[1024px]:min-h-0"
             >
               {route.works ? t("重新選點") : t("選擇工程位置")}
             </button>
@@ -119,7 +121,7 @@ export default function RouteCard({ route, ws, first, last, index = 0 }) {
               <button
                 type="button"
                 onClick={() => ws.clearWorksPoint(route.id)}
-                className="text-[#1A1F1A]/45 transition hover:text-[#1A1F1A]/70"
+                className="flex min-h-11 items-center text-ink/75 transition hover:text-ink/75 min-[1024px]:min-h-0"
               >
                 {t("清除工程位置")}
               </button>

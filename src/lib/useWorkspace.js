@@ -103,9 +103,16 @@ export function useWorkspace() {
     setActiveId(list.some((d) => d.id === preferred) ? preferred : list[0].id);
   }, []);
 
+  // Timestamp of the last successful write: DocPanel renders it as
+  // "已儲存 · HH:mm" so the debounce landing is visible to the user.
+  const [savedAt, setSavedAt] = useState(null);
+
   useEffect(() => {
-    if (!docs) return;
-    const timer = setTimeout(() => saveDocs(docs), 350);
+    if (!docs) return undefined;
+    const timer = setTimeout(() => {
+      saveDocs(docs);
+      setSavedAt(Date.now());
+    }, 350);
     return () => clearTimeout(timer);
   }, [docs]);
 
@@ -699,13 +706,21 @@ export function useWorkspace() {
 
   const selectDoc = useCallback(
     (id) => {
+      const target = (docs ?? []).find((item) => item.id === id);
+      const changed = Boolean(target) && id !== activeId;
       dropDraft();
       setActiveId(id);
       setMode("idle");
       setDraftId(null);
       setSelectedId(null);
+      if (changed) {
+        toast.info(
+          tGlobal("已切換至「{name}」", { name: target.name || tGlobal("未命名地圖") }),
+          { duration: 1800 },
+        );
+      }
     },
-    [dropDraft],
+    [docs, activeId, dropDraft],
   );
 
   const createDoc = useCallback(() => {
@@ -716,6 +731,7 @@ export function useWorkspace() {
     setMode("idle");
     setDraftId(null);
     setSelectedId(null);
+    toast.success(tGlobal("已建立新地圖"), { duration: 1800 });
   }, [docs, dropDraft, commitDocs]);
 
   const renameDoc = useCallback((name) => patchDoc({ name }), [patchDoc]);
@@ -729,6 +745,7 @@ export function useWorkspace() {
       setMode("idle");
       setDraftId(null);
       setSelectedId(null);
+      toast.success(tGlobal("已刪除地圖"), { duration: 1800 });
     },
     [docs, activeId, commitDocs],
   );
@@ -850,6 +867,7 @@ export function useWorkspace() {
 
   return {
     ready: Boolean(docs && doc),
+    savedAt,
     docs: docs ?? [],
     doc,
     activeId,

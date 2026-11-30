@@ -2,6 +2,20 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Fraunces — self-hosted latin subset, variable weight 400–600, swap so the
+   brand line paints immediately in a fallback serif and upgrades in place.
+   Only latin glyphs live here: CJK copy belongs to the system stack. */
+@font-face {
+  font-family: "Fraunces";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("/fonts/fraunces-var-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 @layer base {
   :root {
     --background: 40 30% 96%;
@@ -28,11 +42,30 @@
     --chart-3: 152 28% 38%;
     --chart-4: 200 45% 40%;
     --chart-5: 265 30% 48%;
-    --radius: 0.9rem;
-    --font-heading: "Fraunces", "Noto Serif TC", ui-serif, Georgia, serif;
-    --font-body: "Inter", "Noto Sans TC", ui-sans-serif, system-ui, sans-serif;
-    --font-display: "Fraunces", "Noto Serif TC", ui-serif, Georgia, serif;
-    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    /* --- radii: exactly three tiers --- */
+    --radius-control: 999px;
+    --radius-card: 16px;
+    --radius-panel: 22px;
+
+    /* --- semantic colours (RGB triples so Tailwind can append an alpha) --- */
+    --ink-rgb: 26 31 26;
+    --brand-rgb: 47 107 79;
+    --brand-strong-rgb: 40 92 67;
+    --surface-rgb: 252 251 247;
+    --canvas-rgb: 231 225 212;
+    --warn-rgb: 193 85 42;
+    --danger-rgb: 178 58 72;
+
+    /* Chinese copy renders in the OS typeface — no webfont download, no FOUT.
+       Fraunces is self-hosted (latin subset) and reserved for the brand line
+       and page titles only. */
+    --font-display: "Fraunces", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei",
+      "Heiti TC", ui-serif, Georgia, serif;
+    --font-heading: var(--font-display);
+    --font-body: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Heiti TC",
+      ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+      "Liberation Mono", monospace;
     --sidebar-background: 0 0% 98%;
     --sidebar-foreground: 240 5.3% 26.1%;
     --sidebar-primary: 240 5.9% 10%;
@@ -43,40 +76,6 @@
     --sidebar-ring: 217.2 91.2% 59.8%;
   }
 
-  .dark {
-    --background: 0 0% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 0 0% 3.9%;
-    --card-foreground: 0 0% 98%;
-    --popover: 0 0% 3.9%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 0 0% 9%;
-    --secondary: 0 0% 14.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 0 0% 14.9%;
-    --muted-foreground: 0 0% 63.9%;
-    --accent: 0 0% 14.9%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 14.9%;
-    --input: 0 0% 14.9%;
-    --ring: 0 0% 83.1%;
-    --chart-1: 220 70% 50%;
-    --chart-2: 160 60% 45%;
-    --chart-3: 30 80% 55%;
-    --chart-4: 280 65% 60%;
-    --chart-5: 340 75% 55%;
-    --sidebar-background: 240 5.9% 10%;
-    --sidebar-foreground: 240 4.8% 95.9%;
-    --sidebar-primary: 224.3 76.3% 48%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 240 3.7% 15.9%;
-    --sidebar-accent-foreground: 240 4.8% 95.9%;
-    --sidebar-border: 240 3.7% 15.9%;
-    --sidebar-ring: 217.2 91.2% 59.8%;
-  }
 }
 
 @layer base {
@@ -93,7 +92,7 @@
 
 /* ---------- map ---------- */
 .leaflet-container {
-  background: #e6e0d3;
+  background: rgb(var(--canvas-rgb));
   font-family: var(--font-body);
   outline: none;
 }
@@ -123,8 +122,8 @@
 }
 .leaflet-control-attribution {
   background: rgba(255, 255, 255, 0.82) !important;
-  color: #4a5047 !important;
-  font-size: 10px !important;
+  color: rgb(var(--ink-rgb) / 0.75) !important;
+  font-size: 11px !important;
   line-height: 1.15 !important;
   white-space: nowrap;
   max-width: 100vw;
@@ -141,13 +140,13 @@
   display: none;
 }
 .leaflet-control-attribution a {
-  color: #2f5c45 !important;
+  color: rgb(var(--brand-strong-rgb)) !important;
 }
 /* Small screens: the strip keeps hugging the bottom-right corner, only the type
    scale drops so the credit still reads as a single line. */
 @media (max-width: 767.98px) {
   .leaflet-control-attribution {
-    font-size: clamp(7.5px, 2.45vw, 9px) !important;
+    font-size: 11px !important;
     padding: 1px calc(7px + env(safe-area-inset-right, 0px))
       calc(1px + env(safe-area-inset-bottom, 0px)) 7px !important;
     border-radius: 6px 0 0 0 !important;
@@ -169,7 +168,7 @@
   width: 100%;
   height: 3px;
   border-radius: 999px;
-  background: rgba(26, 31, 26, 0.15);
+  background: rgb(var(--ink-rgb) / 0.15);
   outline: none;
   cursor: pointer;
 }
@@ -179,9 +178,9 @@
   width: 15px;
   height: 15px;
   border-radius: 50%;
-  background: #2f6b4f;
-  border: 2px solid #fcfbf7;
-  box-shadow: 0 1px 5px rgba(26, 31, 26, 0.35);
+  background: rgb(var(--brand-rgb));
+  border: 2px solid rgb(var(--surface-rgb));
+  box-shadow: 0 1px 5px rgb(var(--ink-rgb) / 0.35);
   transition: transform 0.15s ease;
 }
 .wl-range::-webkit-slider-thumb:hover {
@@ -190,16 +189,16 @@
 .wl-range::-moz-range-thumb {
   width: 15px;
   height: 15px;
-  border: 2px solid #fcfbf7;
+  border: 2px solid rgb(var(--surface-rgb));
   border-radius: 50%;
-  background: #2f6b4f;
-  box-shadow: 0 1px 5px rgba(26, 31, 26, 0.35);
+  background: rgb(var(--brand-rgb));
+  box-shadow: 0 1px 5px rgb(var(--ink-rgb) / 0.35);
 }
 
 /* ---------- scroll ---------- */
 .wl-scroll {
   scrollbar-width: thin;
-  scrollbar-color: rgba(26, 31, 26, 0.18) transparent;
+  scrollbar-color: rgb(var(--ink-rgb) / 0.18) transparent;
 }
 .wl-scroll::-webkit-scrollbar {
   width: 6px;
@@ -208,7 +207,7 @@
   background: transparent;
 }
 .wl-scroll::-webkit-scrollbar-thumb {
-  background: rgba(26, 31, 26, 0.18);
+  background: rgb(var(--ink-rgb) / 0.18);
   border-radius: 999px;
 }
 
@@ -277,7 +276,8 @@ body .wl-dock {
    keeps the current icon + label layout. */
 @media (max-width: 767.98px) {
   body .wl-dock-btn {
-    width: 2.25rem;
+    width: 2.75rem;
+    height: 2.75rem;
     justify-content: center;
     gap: 0;
     padding-left: 0;
@@ -304,4 +304,68 @@ body .wl-dock {
 
 svg path.wl-grip {
   touch-action: none;
+}
+
+/* ---------- menus ---------- */
+/* One shared entrance for the pop-up menus (shape picker, basemap layers):
+   140ms ease-out opacity + scale, short enough to read as a snap rather than a
+   wait. The exit is a plain unmount — no reverse animation, so closing never
+   flickers through a half-faded frame. */
+@keyframes wl-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.wl-menu-in {
+  animation: wl-menu-in 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: bottom center;
+}
+
+/* ---------- drawer safe area ---------- */
+/* The mobile drawers are `fixed inset-y-0`, so on a full-screen PWA their first
+   row sits under the status bar. The header keeps its own padding and adds the
+   top notch inset on top of it. */
+.wl-drawer-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+/* The floating mobile header keeps its own 0.75rem padding and adds the notch
+   inset on top of it, so the wordmark clears the status bar in standalone mode. */
+.wl-topbar-safe {
+  padding-top: calc(0.75rem + env(safe-area-inset-top, 0px));
+}
+
+/* ---------- reduced motion ---------- */
+/* Motion-sensitive users get the same state changes with no travel: every
+   transition/animation collapses to ~0, then the two "something appeared"
+   cues are restored as a plain fade so the feedback is not lost. */
+@keyframes wl-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+  .wl-rise {
+    animation: wl-fade-in 140ms linear both !important;
+  }
+  .wl-menu-in {
+    animation: wl-fade-in 120ms linear both !important;
+  }
 }

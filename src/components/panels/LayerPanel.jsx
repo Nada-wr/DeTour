@@ -18,10 +18,10 @@ export default function LayerPanel({ ws, onClose }) {
     <div className="flex h-full flex-col">
       <div className="flex items-start justify-between px-5 pb-4 pt-5">
         <div>
-          <h2 className="font-display text-[17px] leading-none text-[#1A1F1A]">
+          <h2 className="font-display text-page leading-none text-ink">
             {t("路線與註解")}
           </h2>
-          <p className="mt-1.5 text-[11px] leading-relaxed text-[#1A1F1A]/55">
+          <p className="mt-1.5 text-body leading-relaxed text-ink/75">
             {t("點選項目即可調整顏色與樣式")}
           </p>
         </div>
@@ -32,8 +32,8 @@ export default function LayerPanel({ ws, onClose }) {
             title={labelsShown ? t("隱藏所有標籤") : t("顯示所有標籤")}
             className={
               labelsShown
-                ? "flex h-7 items-center gap-1 rounded-full border border-[#2F6B4F]/40 bg-[#2F6B4F]/[0.08] px-2.5 text-[11px] text-[#2F6B4F] transition"
-                : "flex h-7 items-center gap-1 rounded-full border border-[#1A1F1A]/15 px-2.5 text-[11px] text-[#1A1F1A]/70 transition hover:border-[#2F6B4F]/40 hover:text-[#2F6B4F]"
+                ? "flex h-10 min-[1024px]:h-7 items-center gap-1 rounded-control border border-brand/40 bg-brand/[0.08] px-2.5 text-body text-brand transition"
+                : "flex h-10 min-[1024px]:h-7 items-center gap-1 rounded-control border border-ink/15 px-2.5 text-body text-ink/75 transition hover:border-brand/40 hover:text-brand"
             }
           >
             <Tag className="h-3 w-3" />
@@ -42,7 +42,7 @@ export default function LayerPanel({ ws, onClose }) {
           <button
             type="button"
             onClick={ws.addRoute}
-            className="flex h-7 items-center gap-1 rounded-full border border-[#1A1F1A]/15 px-2.5 text-[11px] text-[#1A1F1A]/70 transition hover:border-[#2F6B4F]/40 hover:text-[#2F6B4F]"
+            className="flex h-10 min-[1024px]:h-7 items-center gap-1 rounded-control border border-ink/15 px-2.5 text-body text-ink/75 transition hover:border-brand/40 hover:text-brand"
           >
             <Plus className="h-3 w-3" />
             {t("路線")}
@@ -51,7 +51,7 @@ export default function LayerPanel({ ws, onClose }) {
             <button
               type="button"
               onClick={onClose}
-              className="grid h-7 w-7 place-items-center rounded-full border border-[#1A1F1A]/10 text-[#1A1F1A]/45 transition hover:bg-[#1A1F1A]/[0.05]"
+              className="grid h-11 w-11 place-items-center rounded-control border border-ink/10 text-ink/75 transition hover:bg-ink/[0.05] min-[1024px]:h-7 min-[1024px]:w-7"
               aria-label={t("關閉")}
             >
               ✕
@@ -76,7 +76,7 @@ export default function LayerPanel({ ws, onClose }) {
                 />
               ))
             ) : (
-              <p className="rounded-xl border border-dashed border-[#1A1F1A]/15 px-3 py-5 text-center text-[11.5px] leading-relaxed text-[#1A1F1A]/35">
+              <p className="rounded-card border border-dashed border-ink/15 px-3 py-5 text-center text-body leading-relaxed text-ink/75">
                 {t("尚未有路線")}
                 <br />
                 {t("按下方「新增路線」，在地圖點選起點與終點")}
@@ -99,7 +99,7 @@ export default function LayerPanel({ ws, onClose }) {
                 />
               ))
             ) : (
-              <p className="rounded-xl border border-dashed border-[#1A1F1A]/15 px-3 py-5 text-center text-[11.5px] leading-relaxed text-[#1A1F1A]/35">
+              <p className="rounded-card border border-dashed border-ink/15 px-3 py-5 text-center text-body leading-relaxed text-ink/75">
                 {t("尚未有圖形")}
                 <br />
                 {t("按下方「新增圖形」加入圓形、箭頭等")}
@@ -122,7 +122,7 @@ export default function LayerPanel({ ws, onClose }) {
                 />
               ))
             ) : (
-              <p className="rounded-xl border border-dashed border-[#1A1F1A]/15 px-3 py-5 text-center text-[11.5px] leading-relaxed text-[#1A1F1A]/35">
+              <p className="rounded-card border border-dashed border-ink/15 px-3 py-5 text-center text-body leading-relaxed text-ink/75">
                 {t("尚未有註解")}
                 <br />
                 {t("按下方「新增文字」放置")}
@@ -131,7 +131,7 @@ export default function LayerPanel({ ws, onClose }) {
           </div>
         </section>
 
-        <p className="px-2 text-[10px] leading-relaxed text-[#1A1F1A]/45">
+        <p className="px-2 text-body leading-relaxed text-ink/75">
           {t("行車路線由 OpenStreetMap 路網即時計算")}
         </p>
       </div>

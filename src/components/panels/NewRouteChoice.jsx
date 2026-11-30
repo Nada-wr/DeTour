@@ -46,16 +46,16 @@ export default function NewRouteChoice({ open, onManual, onAuto, onClose }) {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="wl-rise w-full max-w-[380px] overflow-hidden rounded-2xl border border-[#1A1F1A]/10 bg-[#FCFBF7] shadow-[0_30px_80px_-30px_rgba(26,31,26,0.55)]">
-        <div className="flex items-center justify-between gap-2 border-b border-[#1A1F1A]/8 px-4 py-3">
-          <span className="font-display text-[13.5px] tracking-wide text-[#1A1F1A]">
+      <div className="wl-rise w-full max-w-[380px] overflow-hidden rounded-card border border-ink/10 bg-surface shadow-[0_30px_80px_-30px_rgba(26,31,26,0.55)]">
+        <div className="flex items-center justify-between gap-2 border-b border-ink/8 px-4 py-3">
+          <span className="font-display text-body tracking-wide text-ink">
             {t("新增路線類型")}
           </span>
           <button
             type="button"
             onClick={onClose}
             aria-label={t("取消")}
-            className="grid h-7 w-7 place-items-center rounded-full text-[#1A1F1A]/45 transition hover:bg-[#1A1F1A]/[0.06] hover:text-[#1A1F1A]"
+            className="grid h-11 w-11 place-items-center rounded-control text-ink/75 transition hover:bg-ink/[0.06] hover:text-ink min-[1024px]:h-7 min-[1024px]:w-7"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -67,14 +67,14 @@ export default function NewRouteChoice({ open, onManual, onAuto, onClose }) {
               key={title}
               type="button"
               onClick={onClick}
-              className="flex w-full items-start gap-3 rounded-xl border border-[#1A1F1A]/10 bg-white px-3 py-2.5 text-left transition hover:border-[#2F6B4F]/35 hover:bg-[#2F6B4F]/[0.05] active:scale-[0.995]"
+              className="flex w-full items-start gap-3 rounded-card border border-ink/10 bg-white px-3 py-2.5 text-left transition hover:border-brand/35 hover:bg-brand/[0.05] active:scale-[0.995]"
             >
-              <span className="mt-[1px] grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#2F6B4F]/10 text-[#2F6B4F]">
+              <span className="mt-[1px] grid h-7 w-7 shrink-0 place-items-center rounded-card bg-brand/10 text-brand">
                 <Icon className="h-4 w-4" />
               </span>
               <span className="min-w-0">
-                <span className="block text-[13px] font-semibold text-[#1A1F1A]">{title}</span>
-                <span className="mt-[2px] block text-[11px] leading-relaxed text-[#1A1F1A]/55">
+                <span className="block text-body font-semibold text-ink">{title}</span>
+                <span className="mt-[2px] block text-body leading-relaxed text-ink/75">
                   {hint}
                 </span>
               </span>
