@@ -98,11 +98,13 @@ export async function planPath(stops, { signal } = {}) {
 export const planRoute = (from, to) => planPath([from, to]);
 
 /**
- * Burst variant used by the diversion search: it skips the shared queue so a
- * whole batch of candidates can be in flight at once. Per-instance throttling
- * is absorbed by retrying with backoff and by walking both OSRM instances.
+ * Burst variant used by the diversion search: it skips the shared queue so the
+ * candidates of one search wave can be in flight together. Per-instance
+ * throttling is absorbed by retrying with backoff and by walking both OSRM
+ * instances. The diversion deadline's signal aborts an in-flight request
+ * immediately instead of leaving it to finish after the search gave up.
  */
-export async function planPathBurst(stops) {
+export async function planPathBurst(stops, { signal } = {}) {
   const list = (stops ?? []).filter(
     (point) => Array.isArray(point) && Number.isFinite(point[0]) && Number.isFinite(point[1]),
   );
@@ -114,8 +116,12 @@ export async function planPathBurst(stops) {
 
   for (const base of order) {
     for (let attempt = 0; attempt < 3; attempt += 1) {
+      if (signal?.aborted) throw lastError ?? new Error(tGlobal("找不到可行路線"));
       try {
-        const response = await fetch(`${base}/route/v1/driving/${coords}${requestOptions}`);
+        const response = await fetch(
+          `${base}/route/v1/driving/${coords}${requestOptions}`,
+          signal ? { signal } : undefined,
+        );
         if (!response.ok) {
           const error = new Error(`HTTP ${response.status}`);
           error.status = response.status;
@@ -133,6 +139,8 @@ export async function planPathBurst(stops) {
         };
       } catch (error) {
         lastError = error;
+        // The search deadline already stopped waiting for this answer.
+        if (signal?.aborted) throw error;
         if (!isRetryable(error) || attempt === 2) break;
         await sleep(RETRY_DELAY_MS * (attempt + 1) + Math.random() * 200);
       }

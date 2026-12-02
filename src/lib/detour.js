@@ -1,6 +1,6 @@
 import { tGlobal } from "@/lib/i18n";
 import { bearingDeg, distanceMeters } from "./mapModel";
-import { planPath } from "./routing";
+import { planPathBurst } from "./routing";
 
 /**
  * Hard ceiling on one diversion search. The public routing instances can stall
@@ -14,21 +14,27 @@ export const DETOUR_TIMEOUT_MS = 10000;
  *
  * The user taps a worksite on the original route. We then ask OSRM for a route
  * that follows the original road everywhere except a short corridor around the
- * worksite, where a pair of waypoints pushes the line out to one side.
+ * worksite, where three waypoints (before, beside and after the worksite) push
+ * the line out to one side.
  *
- * Two decisions make this reliable on long routes:
+ * Three decisions make this reliable on long routes:
  *
  *  1. *Lock anchors.* A long original handed to OSRM as bare stops gets
  *     re-planned down a different arterial, and the result is then rejected for
  *     wandering too far from the original. We now pin the untouched part of the
  *     route with waypoints every DETOUR_ANCHOR_SPACING_M metres, so only the
  *     corridor around the worksite is allowed to move.
- *  2. *A wide search, then a floor.* Corridors run from a narrow local bypass out
- *     to a wide one (7 offsets × 4 spans × 2 sides, with ±45° tilts on the wide
- *     tiers for waterfront sites whose road normal points out to sea). If every
- *     corridor fails, a last stage probes a single bypass waypoint on 8 bearings
- *     × 3 radii — no parallel corridor needed, just "get round the worksite and
- *     come back".
+ *  2. *A corridor that stays off the road.* The middle waypoint sits beside the
+ *     worksite itself. With only the two end waypoints OSRM was free to cut
+ *     back across the closed road between them, which is how routes came back
+ *     within 30–50 m of the worksite and were rejected.
+ *  3. *Short corridors first, one wave at a time.* Candidates are evaluated in
+ *     waves of DETOUR_CONCURRENCY and the search stops at the first wave that
+ *     yields a valid bypass; the shortest accepted corridor wins, so the
+ *     diversion stays as close to the original as the road network allows.
+ *     The ladder is: near corridors → single bypass waypoint on 8 bearings × 3
+ *     radii ("get round the worksite and come back", the shape that still works
+ *     on waterfront, flyovers and one-way pairs) → wide corridors.
  *
  * Nothing here relaxes the safety gates: every returned geometry must keep
  * WORKS_CLEARANCE_M from the worksite everywhere and both endpoints must stay
@@ -48,23 +54,35 @@ export const WORKS_TAP_PX = 15;
 export const DETOUR_OFFSETS_M = [120, 200, 300, 450, 650, 900, 1200];
 /** The corridor spans this far along the original route (m) either side of the worksite. */
 export const DETOUR_SPANS_M = [400, 600, 800, 1000];
-/** Wide corridors are also tried tilted off the road normal (waterfront sites). */
+/** Corridors are also tried tilted off the road normal (waterfront sites). */
 export const DETOUR_TILTS_DEG = [0, 45, -45];
 /** Offsets up to this size form the first tier (the short, local bypasses). */
 export const DETOUR_NEAR_OFFSET_M = 200;
+/**
+ * Near corridors only use these spans. A 400 m corridor rarely clears the
+ * worksite on a real street and a 1000 m one is already a long diversion, so
+ * the near tier sticks to the two useful sizes and leaves budget for the
+ * fallback and wide tiers.
+ */
+export const DETOUR_NEAR_SPANS_M = [600, 800];
 /** How far the detour may wander off the original route, on top of its own reach. */
 export const DETOUR_DEVIATION_SLACK_M = 600;
 /** Lock anchors pinning OSRM to the original road outside the corridor. */
 export const DETOUR_ANCHOR_SPACING_M = 600;
 /** A replacement this much shorter than the original did not bypass anything. */
 export const DETOUR_MIN_LENGTH_RATIO = 0.98;
-/** Last-resort single bypass waypoints: this many radii... */
-export const DETOUR_FALLBACK_RADII_M = [150, 300, 600];
+/**
+ * Single bypass waypoints: this many radii, nearest last. 300 m is the sweet
+ * spot — far enough to reach the next street, close enough that the route does
+ * not turn into a tour of the district; 150 m often snaps back to the closed
+ * road and 600 m is the wide fallback.
+ */
+export const DETOUR_FALLBACK_RADII_M = [300, 600, 150];
 /** ...on bearings this far apart. */
 export const DETOUR_FALLBACK_STEP_DEG = 45;
 /** Hard cap on routing calls so a hopeless worksite fails fast instead of hanging. */
 export const MAX_DETOUR_REQUESTS = 96;
-/** Parallel routing calls per tier — OSRM allows a few at once. */
+/** Candidates evaluated together in one wave — OSRM allows a few calls at once. */
 export const DETOUR_CONCURRENCY = 4;
 /** The replacement may not move the route's endpoints by more than this. */
 export const DETOUR_END_TOLERANCE_M = 30;
@@ -320,18 +338,19 @@ function anchorsBetween(line, arcs, from, to, spacing = DETOUR_ANCHOR_SPACING_M)
 /**
  * Candidate bypass corridors around the worksite.
  *
- * Each candidate is a pair of waypoints pushed `offset` metres sideways from the
- * original route, `span` metres before / after the worksite, on the same side:
- * OSRM is then asked to route the original stops *through that corridor*. Two
- * waypoints instead of one matter — with a single waypoint OSRM is free to dive
- * straight back onto the closed road right after it, so the returned geometry
- * grazes the worksite, while a pair forces the bypass to run along a parallel
- * street for the whole span.
+ * Each candidate is three waypoints pushed `offset` metres sideways from the
+ * original route, on the same side: `span` metres before the worksite, beside
+ * the worksite itself, and `span` metres after it. OSRM is then asked to route
+ * the original stops *through that corridor*. The middle waypoint matters — with
+ * only the two end waypoints OSRM is free to cut back across the closed road
+ * between them, which is how a "bypass" came back within 30–50 m of the
+ * worksite. One waypoint alone is worse still: OSRM dives straight back onto
+ * the closed road right after it.
  *
- * The corridor deliberately carries no on-route anchors between its two
- * waypoints: an anchor on the closed road makes OSRM rejoin it through the
- * nearest lane, a few metres from the worksite. Anchors are only used *outside*
- * the corridor (see buildLegs).
+ * The corridor deliberately carries no on-route anchors between its waypoints:
+ * an anchor on the closed road makes OSRM rejoin it through the nearest lane, a
+ * few metres from the worksite. Anchors are only used *outside* the corridor
+ * (see buildLegs).
  */
 export function detourCandidates(site, line = []) {
   const pts = cleanLine(line);
@@ -342,8 +361,14 @@ export function detourCandidates(site, line = []) {
 
   const out = [];
   const seen = new Set();
+  const headingSite = localHeading(pts, arcs, along);
   DETOUR_OFFSETS_M.forEach((offset) => {
     DETOUR_SPANS_M.forEach((span) => {
+      // A corridor whose sideways reach dwarfs its length is a spike off the
+      // road rather than a bypass — the single-waypoint fallback already covers
+      // that shape, so drop it here and keep the search small.
+      if (offset > span * 1.2) return;
+      if (offset <= DETOUR_NEAR_OFFSET_M && !DETOUR_NEAR_SPANS_M.includes(span)) return;
       // Clamp rather than drop: on a short route a 1000 m corridor still has to
       // be usable, it simply becomes asymmetric around the worksite.
       const back = Math.max(60, Math.min(along - span, total - 120));
@@ -353,24 +378,26 @@ export function detourCandidates(site, line = []) {
       const latchAhead = pointAtAlong(pts, arcs, ahead);
       const headingBack = localHeading(pts, arcs, back);
       const headingAhead = localHeading(pts, arcs, ahead);
-      // Narrow corridors stay perpendicular; the wide ones are also tried tilted,
-      // because beside water the road normal points straight out to sea and the
-      // plain offset lands on no road at all.
-      const tilts = offset <= DETOUR_NEAR_OFFSET_M ? [0] : DETOUR_TILTS_DEG;
       [-1, 1].forEach((side) => {
-        tilts.forEach((tilt) => {
+        // Tilted corridors exist for waterfront sites whose road normal points
+        // out to sea; the plain (untilted) corridor is always tried first.
+        DETOUR_TILTS_DEG.forEach((tilt) => {
           const lat1 = offsetPoint(latchBack, headingBack + side * 90 + tilt, offset);
+          // A waypoint beside the worksite itself keeps the middle of the bypass
+          // off the closed road: with only the two end waypoints OSRM is free to
+          // cut back across the worksite between them, which is how a route came
+          // back within 30–50 m of it on long arterial worksites.
+          const mid = offsetPoint(site, headingSite + side * 90 + tilt, offset);
           const lat2 = offsetPoint(latchAhead, headingAhead + side * 90 + tilt, offset);
-          if (distanceMeters(site, lat1) <= WORKS_CLEARANCE_M) return;
-          if (distanceMeters(site, lat2) <= WORKS_CLEARANCE_M) return;
+          const points = [lat1, mid, lat2];
+          if (points.some((point) => distanceMeters(site, point) <= WORKS_CLEARANCE_M)) return;
           // A waypoint that folds back onto the closed road would only reproduce
           // the original geometry — drop such corridors up front.
-          if (distanceToLine(lat1, pts) < offset * 0.4) return;
-          if (distanceToLine(lat2, pts) < offset * 0.4) return;
+          if (points.some((point) => distanceToLine(point, pts) < offset * 0.4)) return;
           const key = `${offset}|${span}|${side}|${tilt}`;
           if (seen.has(key)) return;
           seen.add(key);
-          out.push({ kind: "corridor", points: [lat1, lat2], offset, side, tilt, span, along, back, ahead });
+          out.push({ kind: "corridor", points, offset, side, tilt, span, along, back, ahead });
         });
       });
     });
@@ -506,10 +533,17 @@ async function planDetourCore({ stops, geometry, works, signal } = {}) {
     if (legs.length < 3) return fail(candidate, `only ${legs.length} legs`);
     state.requests += 1;
     try {
-      const path = await planPath(legs, { signal });
+      const path = await planPathBurst(legs, { signal });
       const points = cleanLine(path.points);
       if (points.length < 2) return fail(candidate, "empty path");
       const limit = deviationLimit(candidate);
+      // Anchors pin the untouched road, so only the corridor's neighbourhood can
+      // move. Measuring every vertex of a long route against the whole original
+      // line is quadratic, and that check was most of the search's cost.
+      const nearLimit =
+        candidate.kind === "corridor"
+          ? Math.max((candidate.span ?? 0) * 2 + limit, 2000)
+          : Infinity;
       let clearance = Infinity;
       let deviation = 0;
       for (let index = 0; index < points.length; index += 1) {
@@ -519,7 +553,7 @@ async function planDetourCore({ stops, geometry, works, signal } = {}) {
         if (clearance <= WORKS_CLEARANCE_M) return fail(candidate, `clearance ${Math.round(clearance)}m`);
         // Sampling is plenty: the check only guards against "detours" that
         // wander several streets away, not against centimetre precision.
-        if (index % 2 === 0) {
+        if (index % 2 === 0 && away <= nearLimit) {
           const off = distanceToLine(point, line);
           if (off > deviation) deviation = off;
           if (deviation > limit) return fail(candidate, `deviation ${Math.round(deviation)}m > ${Math.round(limit)}m`);
@@ -530,7 +564,7 @@ async function planDetourCore({ stops, geometry, works, signal } = {}) {
       if (startGap > DETOUR_END_TOLERANCE_M || endGap > DETOUR_END_TOLERANCE_M)
         return fail(candidate, `endpoints ${Math.round(startGap)}/${Math.round(endGap)}m`);
       // A "replacement" as long as the original did not actually bypass anything.
-      if (path.distance < baseDistance + 30) return fail(candidate, "no real gain");
+      if (path.distance < baseDistance * DETOUR_MIN_LENGTH_RATIO + 30) return fail(candidate, "no real gain");
       return {
         points,
         distance: path.distance,
@@ -549,57 +583,60 @@ async function planDetourCore({ stops, geometry, works, signal } = {}) {
     }
   };
 
-  // Two tiers: short local bypasses first, then the wider corridors. A tier is
-  // evaluated whole and its shortest accepted replacement wins, so a narrow
-  // corridor that happens to be longer never beats a wider yet shorter one.
   const tierOf = (candidate) => (candidate.offset <= DETOUR_NEAR_OFFSET_M ? 0 : 1);
-  const tiers = [0, 1]
-    .map((tier) =>
-      candidates
-        .filter((candidate) => tierOf(candidate) === tier)
-        // Wider spans clear the worksite far better than narrow ones, so they
-        // are tried first and cost the fewest wasted calls on hard worksites.
-        .sort((a, b) => b.span - a.span || a.offset - b.offset || a.side - b.side),
-    )
-    .filter((list) => list.length > 0);
+  // Shortest corridor first: it gives the shortest diversion, and the wave
+  // runner stops at the first wave that produces one. Tilted variants come
+  // after the plain corridor at the same size.
+  const byCorridorSize = (a, b) =>
+    a.span - b.span ||
+    a.offset - b.offset ||
+    Math.abs(a.tilt) - Math.abs(b.tilt) ||
+    a.side - b.side;
+  const nearCandidates = candidates.filter((candidate) => tierOf(candidate) === 0).sort(byCorridorSize);
+  const wideCandidates = candidates.filter((candidate) => tierOf(candidate) === 1).sort(byCorridorSize);
 
+  /**
+   * Evaluates a tier in waves of DETOUR_CONCURRENCY and stops at the first wave
+   * that yields an accepted bypass (its shortest candidate wins). The previous
+   * runner evaluated a whole tier before choosing — up to 120 candidates, which
+   * never fitted in the timeout, so a worksite whose first corridors failed
+   * simply reported "no route" while wider ones were still queued.
+   */
   const runTier = async (list, budget = MAX_DETOUR_REQUESTS) => {
     const wins = [];
-    let cursor = 0;
-    // OSRM tolerates a handful of parallel calls, and a worksite on a long
-    // route needs dozens of candidates, so walk the list with a small pool
-    // instead of one request after another.
-    const worker = async () => {
-      while (cursor < list.length && state.requests < budget) {
-        const candidate = list[cursor];
-        cursor += 1;
-        const result = await attempt(candidate);
+    for (let start = 0; start < list.length; start += DETOUR_CONCURRENCY) {
+      if (state.requests >= budget || signal?.aborted) break;
+      const wave = list.slice(start, start + Math.min(DETOUR_CONCURRENCY, budget - state.requests));
+      const results = await Promise.all(wave.map(attempt));
+      results.forEach((result) => {
         if (result) wins.push(result);
-      }
-    };
-    await Promise.all(Array.from({ length: Math.min(DETOUR_CONCURRENCY, list.length) }, worker));
+      });
+      if (wins.length) break;
+    }
     wins.sort((a, b) => a.distance - b.distance);
     return wins[0] ?? null;
   };
 
-  let best = null;
-  for (const tier of tiers) {
-    if (state.requests >= MAX_DETOUR_REQUESTS) break;
-    best = await runTier(tier);
-    if (best) break;
-  }
-
-  // Last tier: leave the worksite straight off in every direction and come
-  // back. Blind, but it still produces a real diversion where the corridor
-  // geometry simply does not fit (waterfront, flyovers, one-way pairs).
+  // Ladder: the short local corridors first, then the single-waypoint bypass,
+  // then the wide corridors. The single-waypoint shape is the one that still
+  // works where the corridor geometry does not fit at all (waterfront, flyovers,
+  // one-way pairs), and it needs a quarter of the calls the wide tier does — so
+  // it gets its turn before the wide corridors can eat the whole budget.
+  let best = nearCandidates.length ? await runTier(nearCandidates) : null;
   if (!best) {
     const fallbacks = detourFallbackCandidates(site)
       .map((candidate) => ({ ...candidate, offset: candidate.radius, side: 0 }))
-      .sort((a, b) => a.radius - b.radius || a.bearing - b.bearing);
+      .sort(
+        (a, b) =>
+          DETOUR_FALLBACK_RADII_M.indexOf(a.radius) - DETOUR_FALLBACK_RADII_M.indexOf(b.radius) ||
+          a.bearing - b.bearing,
+      );
     best = await runTier(fallbacks);
   }
+  if (!best && wideCandidates.length) best = await runTier(wideCandidates);
 
   if (!best) {
+    recordRun({ works: site, requests: state.requests, accepted: false, reasons: state.reasons });
     const error = new Error(tGlobal("無法自動規劃替代路線，請手動繪製"));
     error.code = "ROUTE";
     error.works = site;
@@ -608,6 +645,17 @@ async function planDetourCore({ stops, geometry, works, signal } = {}) {
     throw error;
   }
 
+  recordRun({
+    works: site,
+    requests: state.requests,
+    accepted: true,
+    offset: best.offsetMeters,
+    span: best.spanMeters,
+    side: best.side,
+    clearance: best.clearance,
+    deviation: best.deviation,
+    reasons: state.reasons,
+  });
   return { ...best, works: site, requests: state.requests };
 }
 
