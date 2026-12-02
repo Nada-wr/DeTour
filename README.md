@@ -1,4 +1,4 @@
-# De tour — 替代路线规划地图（繪路 Wayline 复刻）
+# De tour — 替代路线规划地图
 
 香港改道路线规划单页应用，繁中 / 英文双语，地政总署 WGS84 XYZ 底图 + 地名标注双层叠加，另提供 OSM 与 OpenFreeMap 矢量底图切换，PWA 可安装。
 
