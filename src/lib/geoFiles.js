@@ -248,9 +248,9 @@ export function docToKML(doc) {
     <name>${xmlEsc(route.name)}</name>
     <styleUrl>#wl-route-${index}</styleUrl>
     <ExtendedData>
-      <Data name="wayline.kind"><value>route</value></Data>
-      <Data name="wayline.dash"><value>${xmlEsc(route.dash)}</value></Data>
-      <Data name="wayline.showLabel"><value>${route.showLabel ? "true" : "false"}</value></Data>
+      <Data name="detour.kind"><value>route</value></Data>
+      <Data name="detour.dash"><value>${xmlEsc(route.dash)}</value></Data>
+      <Data name="detour.showLabel"><value>${route.showLabel ? "true" : "false"}</value></Data>
     </ExtendedData>
     <LineString><tessellate>1</tessellate><coordinates>${route.points
       .map(([lat, lng]) => `${lng.toFixed(6)},${lat.toFixed(6)},0`)
@@ -268,10 +268,10 @@ export function docToKML(doc) {
       1,
     )}</color></LabelStyle></Style>
     <ExtendedData>
-      <Data name="wayline.kind"><value>annotation</value></Data>
-      <Data name="wayline.fontSize"><value>${note.fontSize}</value></Data>
-      <Data name="wayline.rotation"><value>${note.rotation}</value></Data>
-      <Data name="wayline.autoScale"><value>${note.autoScale ? "true" : "false"}</value></Data>
+      <Data name="detour.kind"><value>annotation</value></Data>
+      <Data name="detour.fontSize"><value>${note.fontSize}</value></Data>
+      <Data name="detour.rotation"><value>${note.rotation}</value></Data>
+      <Data name="detour.autoScale"><value>${note.autoScale ? "true" : "false"}</value></Data>
     </ExtendedData>
     <Point><coordinates>${note.lng.toFixed(6)},${note.lat.toFixed(6)},0</coordinates></Point>
   </Placemark>`,
@@ -304,12 +304,12 @@ export function docToKML(doc) {
     <name>${xmlEsc(label.text || "")}</name>
     <styleUrl>#wl-shape-${index}</styleUrl>
     <ExtendedData>
-      <Data name="wayline.kind"><value>shape</value></Data>
-      <Data name="wayline.shapeKind"><value>${xmlEsc(shape.kind)}</value></Data>
-      <Data name="wayline.labelShow"><value>${label.show !== false ? "true" : "false"}</value></Data>
-      <Data name="wayline.labelSize"><value>${label.size ?? 13}</value></Data>
-      <Data name="wayline.labelColor"><value>${xmlEsc(label.color || "#12140F")}</value></Data>
-      <Data name="wayline.radiusM"><value>${Math.round(shapeRadius(shape))}</value></Data>
+      <Data name="detour.kind"><value>shape</value></Data>
+      <Data name="detour.shapeKind"><value>${xmlEsc(shape.kind)}</value></Data>
+      <Data name="detour.labelShow"><value>${label.show !== false ? "true" : "false"}</value></Data>
+      <Data name="detour.labelSize"><value>${label.size ?? 13}</value></Data>
+      <Data name="detour.labelColor"><value>${xmlEsc(label.color || "#12140F")}</value></Data>
+      <Data name="detour.radiusM"><value>${Math.round(shapeRadius(shape))}</value></Data>
     </ExtendedData>
     ${geometryMarkup}
   </Placemark>`;
@@ -391,8 +391,8 @@ function parseKML(text, fallbackName) {
     const pointCoords = coordsEls.find((el) => el.parentNode?.localName === "Point");
     const polyCoords = coordsEls.find((el) => el.parentNode?.localName === "LinearRing");
 
-    if (ext["wayline.kind"] === "shape") {
-      const kind = ext["wayline.shapeKind"] || "line";
+    if (ext["detour.kind"] === "shape") {
+      const kind = ext["detour.shapeKind"] || "line";
       const index = shapes.length;
       let points = [];
 
@@ -403,7 +403,7 @@ function parseKML(text, fallbackName) {
             ? parseKmlCoords(pointCoords.textContent)[0]
             : null;
         if (center) {
-          points = [center, eastOf(center, clampNum(ext["wayline.radiusM"], 1, 20000, 80))];
+          points = [center, eastOf(center, clampNum(ext["detour.radiusM"], 1, 20000, 80))];
         }
       } else if (kind === "rect") {
         points = ringCorners(parseKmlCoords(polyCoords?.textContent)) || [];
@@ -423,9 +423,9 @@ function parseKML(text, fallbackName) {
           filled: true,
           label: {
             text: name || "",
-            show: ext["wayline.labelShow"] !== "false",
-            size: clampNum(ext["wayline.labelSize"], 8, 48, 13),
-            color: ext["wayline.labelColor"] || "#12140F",
+            show: ext["detour.labelShow"] !== "false",
+            size: clampNum(ext["detour.labelSize"], 8, 48, 13),
+            color: ext["detour.labelColor"] || "#12140F",
           },
         });
         allPoints.push(...points);
@@ -443,8 +443,8 @@ function parseKML(text, fallbackName) {
           color: lineColor ? kmlToHex(lineColor) : PALETTE[index % PALETTE.length],
           weight: clampNum(lineWidth, 1, 20, 4),
           opacity: lineColor ? kmlAlpha(lineColor) : 0.92,
-          dash: normalizeDash(ext["wayline.dash"]),
-          showLabel: ext["wayline.showLabel"] !== "false",
+          dash: normalizeDash(ext["detour.dash"]),
+          showLabel: ext["detour.showLabel"] !== "false",
         });
         allPoints.push(...points);
       }
@@ -456,11 +456,11 @@ function parseKML(text, fallbackName) {
           : null;
         annotations.push({
           ...makeAnnotation(point),
-          text: ext["wayline.text"] || name || tGlobal("文字註解"),
+          text: ext["detour.text"] || name || tGlobal("文字註解"),
           color: kmlToHex(iconColor || lineColor || "ff000000"),
-          fontSize: clampNum(ext["wayline.fontSize"], 2, 72, 14),
-          rotation: clampNum(ext["wayline.rotation"], -180, 180, 0),
-          autoScale: ext["wayline.autoScale"] !== "false",
+          fontSize: clampNum(ext["detour.fontSize"], 2, 72, 14),
+          rotation: clampNum(ext["detour.rotation"], -180, 180, 0),
+          autoScale: ext["detour.autoScale"] !== "false",
         });
         allPoints.push(point);
       }

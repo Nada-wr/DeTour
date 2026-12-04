@@ -12,7 +12,7 @@ export default defineConfig({
       manifest: {
         name: "De tour — 替代路线规划地图",
         short_name: "De tour",
-        description: "De tour（繪路 Wayline）— 香港替代路線規劃地圖",
+        description: "De tour — 香港替代路線規劃地圖",
         lang: "zh-Hant",
         start_url: "/",
         scope: "/",

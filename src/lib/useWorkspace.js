@@ -843,7 +843,7 @@ export function useWorkspace() {
   const exportDoc = useCallback(
     (format) => {
       if (!doc) return;
-      const safe = (doc.name || "wayline").trim().replace(/[\\/:*?"<>|]/g, "-");
+      const safe = (doc.name || "detour").trim().replace(/[\\/:*?"<>|]/g, "-");
       if (format === "kml") {
         downloadFile(`${safe}.kml`, docToKML(doc), "application/vnd.google-earth.kml+xml");
       } else {

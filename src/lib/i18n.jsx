@@ -20,7 +20,6 @@ const EN = {
   "檔案是空的": "The file is empty",
 
   /* ---- brand ---- */
-  "繪路": "De tour",
   "香港改道路線地圖": "Hong Kong detour route map",
   "替代路線繪製工具": "De tour",
   "因應道路工程而改道的實用替代路線繪製小工具":

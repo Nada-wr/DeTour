@@ -1,6 +1,6 @@
-const DOCS_KEY = "wayline.docs.v1";
-const ACTIVE_KEY = "wayline.active.v1";
-const SEED_KEY = "wayline.seeded.v1";
+const DOCS_KEY = "detour.docs.v1";
+const ACTIVE_KEY = "detour.active.v1";
+const SEED_KEY = "detour.seeded.v1";
 
 export function loadDocs() {
   try {

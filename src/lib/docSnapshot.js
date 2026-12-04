@@ -1,25 +1,25 @@
 import { emptyDoc } from "./mapModel";
 
 /**
- * Whole-document JSON snapshot (`.wayline.json`).
+ * Whole-document JSON snapshot (`.detour.json`).
  *
  * One file carries everything a document needs — routes with their stops and
  * styling, shapes, text annotations and the saved view — so a map can be moved
  * between machines or restored after a reset without losing labels.
  */
 
-const SNAPSHOT_KIND = "wayline-snapshot";
+const SNAPSHOT_KIND = "detour-snapshot";
 const SNAPSHOT_VERSION = 1;
 
 const newId = (prefix) =>
   `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 
 export const snapshotFileName = (doc) => {
-  const base = String(doc?.name || "wayline")
+  const base = String(doc?.name || "detour")
     .trim()
     .replace(/[\\/:*?"<>|]+/g, "-")
     .slice(0, 60);
-  return `${base || "wayline"}.wayline.json`;
+  return `${base || "detour"}.detour.json`;
 };
 
 export const docToSnapshot = (doc) =>
@@ -141,4 +141,4 @@ export function parseSnapshot(text) {
 }
 
 export const isSnapshotFile = (file) =>
-  Boolean(file) && /\.(wayline\.)?json$/i.test(file.name || "");
+  Boolean(file) && /\.(detour\.)?json$/i.test(file.name || "");
